@@ -812,3 +812,7 @@ than the exercise (#2), one PB slot for every circuit (#3), and the same shape a
   (serves rounded UP to whole serves; batch recipes by grams), every ingredient scaled (cooked ones also as raw),
   method shown. Test PREP (tests/nut2.mjs). Browser-rendered. A cooked food with no raw match (e.g. an instant
   rice) shows no "Cook" line — that is the library's pairing, not prep.
+
+- **NEXT BLOCK (Training) — rotate supporting exercises every 3 weeks.** Jon 30 Nov: "Maybe three weeks". In the
+  Draft block the supersets / accessories change once (week 4) and the speed days never change; main lifts rotate
+  weekly. When the next block is built, accessories and supersets rotate on a 3-week cycle. Owner: Training. Date: ???

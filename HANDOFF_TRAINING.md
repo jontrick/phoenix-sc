@@ -652,3 +652,5 @@ end of block 1 → "Easy spin 3 min" 2:58 with the block entry.
   each movement's own records (name-keyed), unchanged. Classifier now knows Hamstring Curl / Glute-Ham (curl_h)
   and RDL (hinge). Test CHOICE. Browser-proven pick → session re-rendered with the new pair. Branch first
   (Jon may be training Sat 28 Nov morning).
+- **v4.9.452 (30 Nov)** — Upper ME finisher B: Bench Dips → Push-Ups ("Dips are annoying on finisher please just make
+  press ups"); renamed "Finisher — Push-Ups / Rows / Slams" (its history starts fresh under the new name).

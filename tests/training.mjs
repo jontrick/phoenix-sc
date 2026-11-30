@@ -6149,7 +6149,9 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
   });
   test('INJURY custom: his own name, the movements he ticks and the exercises he picks — dropped or swapped, with the name shown', () => {
     startDraft();
+    const _realT = app._phxLocalISO; app._phxLocalISO = () => '2026-11-02';   // a date with the block still ahead
     const names = app.window.draftUpcomingExerciseNames();
+    app._phxLocalISO = _realT;
     assert.ok(names.length > 10 && names.includes('Weighted Pull-Up') === names.includes('Weighted Pull-Up'), 'picker has the upcoming exercises');
     const bad = app.window.draftAddCustomInjury({ name: '', blocks: [] });
     assert.equal(bad.ok, false);
@@ -6612,9 +6614,9 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
       const x = app.blabGetSessionData(w, d); if (!x) continue;
       const j = JSON.stringify(x);
       assert.ok(!/\bRing (Dip|Row|Push|Muscle)/i.test(j), `W${w}D${d} has a ring movement`);
-      if (/Bench Dips \(feet on floor\)/.test(j)) fin++;
+      if (/Finisher — Push-Ups \/ Rows \/ Slams/.test(j)) fin++;
     }
-    assert.ok(fin >= 2, 'positive control: the dips finisher is still programmed (' + fin + ')');
+    assert.ok(fin >= 2, 'positive control: the push-ups / rows finisher (was dips until v4.9.452) is still programmed (' + fin + ')');
   });
   test('NOABWHEEL: the Thursday superset is leg curl + BOSU ab chair leg raise, every week (Jon, 12 Nov)', () => {
     startDraft();

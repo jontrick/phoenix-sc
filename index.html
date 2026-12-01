@@ -3557,7 +3557,7 @@ var sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{
 });
 
 // ====== VERSION / CACHE BUST ======
-var APP_VERSION='4.9.455';
+var APP_VERSION='4.9.456';
 // v4.9.453 — Jon 1 Dec: "Need to fix the fact sonnet version retired". The model was hard-coded as
 // claude-sonnet-4-5 in 9 places (coach, core / WOD builders, peptide + nutrition helpers); it is now
 // one constant, so the next retirement is a one-line change. Calls go through the phoenix-coach
@@ -8498,7 +8498,7 @@ window._draftCalfSwap = function(o){
                  renderer:'guided', scoreType:'reps', scoreLabel:'Total calories', format:_n + ' \u00d7 10 s \u00b7 REST 60 s',
                  note:'Run it on the bike\u2019s own interval timer: 10 s all out, 60 s easy. Log each sprint\u2019s calories.',
                  config:{ efforts:_n, work:'Bike sprint 10 s', restSec:60 }, movements:[{ name:'Assault bike sprint', detail:'10 s' }],
-                 guided:{ logOnly:true, rounds:_n, steps:[{ label:'Sprint', tap:true, sub:'The bike times the 10 s \u2014 tap Done when it stops' }], restSec:60,
+                 guided:{ logOnly:true, rounds:_n, steps:[{ label:'Sprint', tap:true, secs:10, sub:'All out on the bike' }], restSec:60,
                    entry:{ per:'round', label:'Calories this sprint', unit:'cal', endLabel:'Total calories' } } } };
     }
     return ex;
@@ -9931,18 +9931,36 @@ window.draftLogRows = function(g){
 // takes its calories, a body-weight step is ticked. The bout's calories add up; the score and the note
 // ("rounds: <bout totals>") keep the shape draftToBeat reads. A "Rest" button per bout runs the rest clock
 // if he wants it — nothing starts on its own.
-window._draftStepIsMachine = function(st){ return !!(st && !st.tap && /bike|row|ski|sprint/i.test((st.label || '') + ' ' + (st.sub || ''))); };
+window._draftStepIsMachine = function(st){ return !!(st && (st.machine || (!st.tap && /bike|row|ski|sprint/i.test((st.label || '') + ' ' + (st.sub || ''))))); };
 window._draftStepText = function(st){
   if(!st) return '';
   if(st.tap) return st.sub ? String(st.sub).replace(/,?\s*(back on the bike, )?tap Done\.?$/i, '') : st.label;
-  return (st.secs ? st.secs + ' s ' : '') + (st.sub ? String(st.sub).toLowerCase() : '');
+  var sub = st.sub ? String(st.sub) : '';
+  if(/\d/.test(sub)) return sub.charAt(0).toUpperCase() + sub.slice(1);   // the sub already says how much
+  return st.secs ? st.secs + ' s ' + sub.toLowerCase() : sub.charAt(0).toUpperCase() + sub.slice(1);
+};
+// v4.9.456 — Jon 1 Dec: "The 15/15 set up is also needed work as weird - all conditioning sessions need like
+// what was done with the repeated sprint update". Every log-only drill now uses the same sheet: one card per
+// UNIT (a bout, a sprint, a start, or a 15/15 block), its steps in order, machine numbers entered, body-weight
+// steps ticked, and when a unit is complete its rest starts by itself with the next unit on the rest screen.
+window._draftLogUnits = function(g){
+  var per = (g.entry && g.entry.per) || 'round', st0 = (g.steps || [])[0] || {};
+  if(per === 'block'){
+    return { name: 'Block', count: g.blocks || 1, rest: g.blockRest || 0, restLabel: g.blockRestLabel || 'Easy',
+      steps: [{ label: (g.rounds || 1) + ' \u00d7 ' + (st0.secs || 15) + ' s hard / ' + (g.restSec || 15) + ' s easy',
+                sub: (st0.sub || 'All out') + ' \u2014 calories for the whole block', machine: true }] };
+  }
+  var n = (g.rounds || 1) * (g.blocks || 1);
+  if((g.steps || []).length > 1) return { name: 'Bout', count: n, rest: g.restSec || 0, restLabel: 'Easy spin', steps: g.steps };
+  return { name: st0.label || 'Round', count: n, rest: g.restSec || 0, restLabel: 'Easy',
+    steps: [Object.assign({}, st0, { machine: true, tap: false })] };
 };
 window.draftRunLogBouts = function(spec, dryRun, onSaved){
-  var g = spec.guided, n = (g.rounds || 1) * (g.blocks || 1), unit = (g.entry && g.entry.unit) || 'cal';
+  var g = spec.guided, U = window._draftLogUnits(g), n = U.count, unit = (g.entry && g.entry.unit) || 'cal';
   var tb = (!dryRun && typeof window.draftToBeat === 'function') ? window.draftToBeat(spec.id) : null;
   // v4.9.455 — Jon 1 Dec: "need a weight for med ball - this always needed - start with what recommended
   // from lifts". Prefilled from this drill's last ball, else the Ball Slams weight from his lift finishers.
-  var ballStep = g.steps.some(function(st){ return /ball|slam/i.test(st.label || ''); });
+  var ballStep = U.steps.some(function(st){ return /ball|slam/i.test(st.label || ''); });
   var _rec = ((window.blabGetState && window.blabGetState()) || {}).records || {};
   var ballPrev = parseFloat(_rec['Med ball slams_wt']) || parseFloat(_rec['Ball Slams_wt']) || 0;
   var old = document.getElementById('dg-run'); if(old) old.remove();
@@ -9954,9 +9972,9 @@ window.draftRunLogBouts = function(spec, dryRun, onSaved){
   var bout = function(r){
     var pv = tb && tb.per[r] != null ? tb.per[r] : null;
     return '<div data-bout="' + r + '" style="border:1px solid #2a2a2a;border-radius:var(--radius);padding:10px 12px;margin-top:10px;">' +
-      '<div style="display:flex;align-items:baseline;gap:8px;"><div style="flex:1;font-family:var(--font-d);font-size:15px;font-weight:900;text-transform:uppercase;">Bout ' + (r + 1) + '<span data-bout-ok style="color:#7fd18b;margin-left:8px;display:none;">&#10003;</span></div>' +
+      '<div style="display:flex;align-items:baseline;gap:8px;"><div style="flex:1;font-family:var(--font-d);font-size:15px;font-weight:900;text-transform:uppercase;">' + _esc(U.name) + ' ' + (r + 1) + '<span data-bout-ok style="color:#7fd18b;margin-left:8px;display:none;">&#10003;</span></div>' +
       '<div style="font-size:12px;color:#bbb;"><span data-bout-cal>0</span> ' + _esc(unit) + (pv != null ? ' <span style="color:var(--gold);">&middot; last ' + pv + '</span>' : '') + '</div></div>' +
-      g.steps.map(function(st, k){
+      U.steps.map(function(st, k){
         var m = window._draftStepIsMachine(st);
         return '<div style="display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid #1d1d1d;">' +
           '<div style="width:18px;font-family:var(--font-d);font-size:12px;color:#777;">' + (k + 1) + '</div>' +
@@ -9965,13 +9983,14 @@ window.draftRunLogBouts = function(spec, dryRun, onSaved){
              : '<button data-bt="' + r + ':' + k + '" style="width:84px;padding:10px 0;background:none;border:1px solid #444;color:#bbb;font-size:13px;' + B + '">Done</button>') +
         '</div>';
       }).join('') +
-      (g.restSec && r < n - 1 ? '<button data-brest="' + r + '" style="margin-top:6px;padding:8px 12px;background:none;border:1px solid #333;color:#999;font-size:11px;' + B + '">Rest ' + g.restSec + ' s</button>' : '') +
+      (U.rest && r < n - 1 ? '<button data-brest="' + r + '" style="margin-top:6px;padding:8px 12px;background:none;border:1px solid #333;color:#999;font-size:11px;' + B + '">Rest ' + (U.rest >= 60 && U.rest % 60 === 0 ? (U.rest / 60) + ' min' : U.rest + ' s') + '</button>' : '') +
     '</div>';
   };
   ov.innerHTML =
     '<div style="font-family:var(--font-d);font-size:10px;letter-spacing:3px;color:var(--gold);text-transform:uppercase;">' + _esc(spec.format || '') + '</div>' +
     '<div style="font-family:var(--font-d);font-size:18px;font-weight:900;text-transform:uppercase;margin-top:2px;">' + _esc(spec.name) + '</div>' +
-    '<div style="font-size:13px;color:#bbb;line-height:1.5;margin-top:6px;">Each bout in order. Enter the calories for each bike sprint, tap Done on the rest.' + (g.restSec ? ' ' + g.restSec + ' s rest between bouts.' : '') + '</div>' +
+    '<div style="font-size:13px;color:#bbb;line-height:1.5;margin-top:6px;">' + (U.steps.length > 1 ? 'Each ' + _esc(U.name.toLowerCase()) + ' in order. Enter the machine numbers, tap Done on the rest.' : 'Run it on the machine. Enter the ' + (unit === 'm' ? 'metres' : 'calories') + ' after each ' + _esc(U.name.toLowerCase()) + '.') +
+      (U.rest ? ' The rest starts by itself when a ' + _esc(U.name.toLowerCase()) + ' is done.' : '') + '</div>' +
     (tb ? '<div style="font-size:12px;font-weight:700;color:var(--gold);margin-top:8px;">To beat: ' + tb.last + ' ' + _esc(unit) + (tb.best != null && tb.best > tb.last ? ' \u00b7 best ' + tb.best : '') + '</div>' : '') +
     (ballStep ? '<div style="display:flex;align-items:center;gap:10px;margin-top:12px;padding:10px 12px;border:1px solid var(--gold);border-radius:var(--radius);">' +
       '<div style="flex:1;"><div style="font-size:14px;font-weight:700;">Med ball weight</div><div style="font-size:12px;color:#999;">' + (ballPrev ? 'Last used ' + ballPrev + ' kg' : 'Needed to save') + '</div></div>' +
@@ -9985,12 +10004,12 @@ window.draftRunLogBouts = function(spec, dryRun, onSaved){
   var dk = 'phx_dlb_' + spec.id, today = _phxLocalISO();
   var state = { v: {}, t: {} };
   try { var kept = JSON.parse(localStorage.getItem(dk) || 'null'); if(kept && kept.date === today && !dryRun){ state.v = kept.v || {}; state.t = kept.t || {}; } } catch(_k){}
-  var boutCal = function(r){ var t = 0, any = false; g.steps.forEach(function(st, k){ var v = parseFloat(state.v[r + ':' + k]); if(!isNaN(v)){ t += v; any = true; } }); return any ? Math.round(t * 10) / 10 : null; };
+  var boutCal = function(r){ var t = 0, any = false; U.steps.forEach(function(st, k){ var v = parseFloat(state.v[r + ':' + k]); if(!isNaN(v)){ t += v; any = true; } }); return any ? Math.round(t * 10) / 10 : null; };
   var paint = function(){
     var tot = 0;
     Array.prototype.forEach.call(ov.querySelectorAll('[data-bout]'), function(el){
       var r = +el.getAttribute('data-bout'), c = boutCal(r), done = true;
-      g.steps.forEach(function(st, k){
+      U.steps.forEach(function(st, k){
         var key = r + ':' + k;
         if(window._draftStepIsMachine(st)){ if(state.v[key] == null || state.v[key] === '') done = false; }
         else {
@@ -10010,6 +10029,16 @@ window.draftRunLogBouts = function(spec, dryRun, onSaved){
   Array.prototype.forEach.call(ov.querySelectorAll('[data-bs]'), function(el){ var k = el.getAttribute('data-bs'); if(state.v[k] != null) el.value = state.v[k]; });
   paint();
   ov.addEventListener('input', function(e){ var k = e.target.getAttribute && e.target.getAttribute('data-bs'); if(k == null) return; state.v[k] = e.target.value; keep(); paint(); });
+  // A unit whose LAST step is a machine number starts its rest when that number is committed (keyboard
+  // Done / tapping away) — once per unit, so a corrected number does not restart the clock.
+  var rested = {};
+  ov.addEventListener('change', function(e){
+    var k = e.target.getAttribute && e.target.getAttribute('data-bs'); if(k == null) return;
+    var pr = k.split(':').map(Number);
+    if(pr[1] !== U.steps.length - 1 || !(parseFloat(e.target.value) > 0) || rested[pr[0]] || pr[0] >= n - 1 || !U.rest) return;
+    rested[pr[0]] = true;
+    window._draftBoutRest(spec, g, pr[0] + 1);
+  });
   ov.addEventListener('click', function(e){
     var t = e.target.closest ? e.target.closest('[data-bt],[data-brest]') : null; if(!t) return;
     if(t.hasAttribute('data-bt')){
@@ -10017,7 +10046,7 @@ window.draftRunLogBouts = function(spec, dryRun, onSaved){
       // v4.9.455 — Jon 1 Dec: "When hit done on med ball slams the 85sec rest time starts auto with the
       // screen showing coming up set". Ticking the LAST step of a bout starts the rest, showing the next bout.
       var pr = k.split(':').map(Number);
-      if(state.t[k] && pr[1] === g.steps.length - 1 && pr[0] < n - 1 && g.restSec) window._draftBoutRest(spec, g, pr[0] + 1);
+      if(state.t[k] && pr[1] === U.steps.length - 1 && pr[0] < n - 1 && U.rest) window._draftBoutRest(spec, g, pr[0] + 1);
       return;
     }
     if(t.hasAttribute('data-brest')) window._draftBoutRest(spec, g, +t.getAttribute('data-brest') + 1);
@@ -10025,7 +10054,7 @@ window.draftRunLogBouts = function(spec, dryRun, onSaved){
   ov.querySelector('#dl-x').onclick = function(){ ov.remove(); };
   ov.querySelector('#dl-save').onclick = function(){
     var per = []; for(var r = 0; r < n; r++) per.push(boutCal(r));
-    if(!per.some(function(x){ return x != null; })){ if(typeof window._blabCalToast === 'function') window._blabCalToast('Enter at least one bike sprint, or close without saving', 'error'); return; }
+    if(!per.some(function(x){ return x != null; })){ if(typeof window._blabCalToast === 'function') window._blabCalToast('Enter at least one number, or close without saving', 'error'); return; }
     var total = Math.round(per.reduce(function(a, x){ return a + (x || 0); }, 0) * 10) / 10;
     var ballKg = ballStep ? parseFloat((ov.querySelector('#dl-ball') || {}).value) : null;
     if(ballStep && !(ballKg > 0)){ if(typeof window._blabCalToast === 'function') window._blabCalToast('Enter the med ball weight', 'error'); var bi = ov.querySelector('#dl-ball'); if(bi) bi.focus(); return; }
@@ -10043,16 +10072,17 @@ window.draftRunLogBouts = function(spec, dryRun, onSaved){
 // The rest between bouts, above the log sheet, with the coming bout laid out under the clock.
 window._draftBoutRest = function(spec, g, nextIdx){
   if(typeof startRestTimer !== 'function') return false;
+  var U = window._draftLogUnits(g);
   try {
-    startRestTimer(g.restSec, 'Bout ' + (nextIdx + 1) + ' coming up', '', '', 'Easy spin', true);
+    startRestTimer(U.rest, U.name + ' ' + (nextIdx + 1) + ' coming up', '', '', U.restLabel, true);
     var ro = document.getElementById('rest-overlay'); if(ro) ro.style.zIndex = '9800';
-    window.draftRestBrief({ title: 'Bout ' + (nextIdx + 1) + ' of ' + ((g.rounds || 1) * (g.blocks || 1)), spec: { format: spec.format },
-      presc: g.steps.map(function(st){ return st.label + ': ' + window._draftStepText(st) + '.'; }).join(' ') });
+    window.draftRestBrief({ title: U.name + ' ' + (nextIdx + 1) + ' of ' + U.count, spec: { format: spec.format },
+      presc: U.steps.map(function(st){ return st.label + ': ' + window._draftStepText(st) + '.'; }).join(' ') });
     return true;
   } catch(_e){ return false; }
 };
 window.draftRunLog = function(spec, dryRun, onSaved){
-  if(spec && spec.guided && (spec.guided.steps || []).length > 1 && (spec.guided.entry || {}).per === 'round') return window.draftRunLogBouts(spec, dryRun, onSaved);
+  if(spec && spec.guided) return window.draftRunLogBouts(spec, dryRun, onSaved);   // v4.9.456 — every log-only drill
   var g = spec.guided, rows = window.draftLogRows(g), unit = (g.entry && g.entry.unit) || '';
   var tb = (!dryRun && typeof window.draftToBeat === 'function') ? window.draftToBeat(spec.id) : null;
   var old = document.getElementById('dg-run'); if(old) old.remove();

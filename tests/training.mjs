@@ -6212,6 +6212,19 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
     assert.deepEqual(g.steps.map((x) => app.window._draftStepIsMachine(x)), g.steps.map((x) => /Bike/.test(x.label)), 'bike steps take calories, the rest are ticks');
     assert.deepEqual(g.steps.map((x) => app.window._draftStepText(x)), g.steps.map((x) => x.tap ? (/Burpee/.test(x.label) ? '1 burpee' : (/slam/i.test(x.label) ? '5 slams' : '10 m, drive')) : '8 s all out'));
   });
+  test('LOGUNITS: every log-only drill gets cards by unit — bouts, sprints, starts or 15/15 blocks — with the right rest after each (Jon, 1 Dec)', () => {
+    startDraft();
+    const st = app.window.blabGetState(); st.draftCalf = { fromWeek: 4, toWeek: 6 }; app.window.blabSaveState(st);
+    const spec = (w, d, t) => app.blabGetSessionData(w, d).conditioning.find((p) => p.title === t).spec.guided;
+    const b = app.window._draftLogUnits(spec(5, 1, '15/15 Intervals'));
+    assert.deepEqual([b.name, b.count, b.rest, b.steps.length, b.steps[0].machine], ['Block', 2, 180, 1, true]);
+    assert.ok(/12 × 15 s hard \/ 15 s easy/.test(b.steps[0].label), b.steps[0].label);
+    const r = app.window._draftLogUnits(spec(5, 1, 'Repeated-Effort Bouts'));
+    assert.deepEqual([r.name, r.count > 3, r.steps.length >= 3], ['Bout', true, true]);
+    const a = app.window._draftLogUnits(spec(5, 3, 'Bike Accelerations'));
+    assert.deepEqual([a.name, a.rest, a.steps[0].machine, a.steps[0].tap], ['Sprint', 90, true, false]);
+    assert.equal(app.window._draftStepText(a.steps[0]), '6 s all out from near standstill');
+  });
   test('KGGATE: a dropped decimal is caught before it is logged, and the likely number is offered (Jon, 24 Nov)', () => {
     const sus = app.window._phxKgSuspect, gu = app.window._phxKgGuesses;
     assert.equal(sus(1250, 12.5), true, '1250 on a 12.5 kg pull-up');

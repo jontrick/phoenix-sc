@@ -670,3 +670,11 @@ end of block 1 → "Easy spin 3 min" 2:58 with the block entry.
   prefilled from records 'Med ball slams_wt', else 'Ball Slams_wt' (his lift finishers); Save refuses without it;
   saved in the note (" · ball N kg") and records 'Med ball slams_wt'. Browser-proven (prefill 9, rest 1:24 with
   Bout 2 listed, save blocked empty, saved 10 kg).
+- **v4.9.456 (1 Dec) — every log-only drill uses the unit sheet.** Jon: "The 15/15 set up is also needed work as weird -
+  all conditioning sessions need like what was done with the repeated sprint update". `_draftLogUnits(g)` → {name,
+  count, rest, restLabel, steps}: 15/15 = Block × blocks, one machine row "12 × 15 s hard / 15 s easy" (calories for
+  the block), rest = blockRest (3 min); multi-step = Bout × rounds, rest = restSec; single-step (bike accelerations,
+  row starts, bike finisher) = <label> × rounds, one machine row. `draftRunLog` now always → `draftRunLogBouts`.
+  Rest starts by itself when a unit completes: last step ticked, or (machine last step) its number committed
+  (`change`, once per unit). Rest screen = "<Unit> N coming up" + the unit's steps. Old one-box-per-row sheet unused
+  (draftLogRows kept for its test). Test LOGUNITS. Browser-proven: 15/15 block 1 = 42 → 2:59 rest, Block 2 listed.

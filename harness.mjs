@@ -385,7 +385,7 @@ hasNotCode("removeItem('phx_last_write_error');_phxOpenDiagnostic();",
 }
 
 
-has("var APP_VERSION='4.9.455'", 'version is 4.9.455');
+has("var APP_VERSION='4.9.456'", 'version is 4.9.456');
 
 // ── TRAINING — the conditioning screen reopens after iOS kills the app (v4.9.407) ─
 // Browser-proven: open Mon/Wed conditioning → hidden+pagehide → relaunch → #draft-cond back;
@@ -416,7 +416,7 @@ hasCode("return (day === 'field') ? o : window._draftApplyCarry(o, week, day, s)
   _mm.length === 0 ? ok('AIMODEL: no hard-coded model at any call site (PHX_AI_MODEL)') : bad('AIMODEL: hard-coded model at a call site: ' + _mm.join(', '));
   has("var PHX_AI_MODEL = 'claude-", 'AIMODEL: one constant names the model');
   hasCode("return window.draftRunLogBouts(spec, dryRun, onSaved);", 'BOUTLOG: multi-step bouts open the bout sheet');
-  hasCode("if(state.t[k] && pr[1] === g.steps.length - 1 && pr[0] < n - 1 && g.restSec) window._draftBoutRest(spec, g, pr[0] + 1);", 'BOUTLOG: ticking the last step of a bout starts the rest');
+  hasCode("if(state.t[k] && pr[1] === U.steps.length - 1 && pr[0] < n - 1 && U.rest) window._draftBoutRest(spec, g, pr[0] + 1);", 'BOUTLOG: ticking the last step of a bout starts the rest');
   hasCode("if(ballStep && !(ballKg > 0))", 'BOUTLOG: a bout with a med ball cannot save without its weight');
 }
 hasCode("if(spec && spec.guided && spec.guided.logOnly) return window.draftRunLog(spec, dryRun, onSaved);", 'LOGONLY: machine intervals open the log sheet, not the clock');

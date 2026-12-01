@@ -385,7 +385,7 @@ hasNotCode("removeItem('phx_last_write_error');_phxOpenDiagnostic();",
 }
 
 
-has("var APP_VERSION='4.9.452'", 'version is 4.9.452');
+has("var APP_VERSION='4.9.453'", 'version is 4.9.453');
 
 // ── TRAINING — the conditioning screen reopens after iOS kills the app (v4.9.407) ─
 // Browser-proven: open Mon/Wed conditioning → hidden+pagehide → relaunch → #draft-cond back;
@@ -411,6 +411,11 @@ hasCode("if(a === 'cones'){ window.draftOpenConesFull(sess); return; }", 'CONEMA
 hasCode("if(ex._guidedSpec && typeof window.draftGuidedBlock === 'function'){", 'BIKEFIN: a lift-day exercise with a guided spec gets the runner, not set rows');
 hasCode("var lastNeed = !!(g.entry && g.entry.per === 'round'", 'BIKEFIN: the last round entry is asked for at the finish');
 hasCode("return (day === 'field') ? o : window._draftApplyCarry(o, week, day, s);", 'CARRY: every Draft session applies moved finishers');
+{ // v4.9.453 — one AI model constant; a retired model string must not creep back in at a call site
+  const _mm = html.match(/model\s*:\s*['"]claude-[^'"]+['"]/g) || [];
+  _mm.length === 0 ? ok('AIMODEL: no hard-coded model at any call site (PHX_AI_MODEL)') : bad('AIMODEL: hard-coded model at a call site: ' + _mm.join(', '));
+  has("var PHX_AI_MODEL = 'claude-", 'AIMODEL: one constant names the model');
+}
 hasCode("if(spec && spec.guided && spec.guided.logOnly) return window.draftRunLog(spec, dryRun, onSaved);", 'LOGONLY: machine intervals open the log sheet, not the clock');
 hasCode("if(v){ var sc = _scroller(); sc.scrollTop += v; _move(lastX, lastY, null); }", 'CALDRAG: dragging a tile to the screen edge scrolls the calendar');
 hasCode("clearTimeout(asTimer); asTimer = null;", 'CALDRAG: auto-scroll stops when the drag ends');

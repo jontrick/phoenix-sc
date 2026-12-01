@@ -816,3 +816,10 @@ than the exercise (#2), one PB slot for every circuit (#3), and the same shape a
 - **NEXT BLOCK (Training) — rotate supporting exercises every 3 weeks.** Jon 30 Nov: "Maybe three weeks". In the
   Draft block the supersets / accessories change once (week 4) and the speed days never change; main lifts rotate
   weekly. When the next block is built, accessories and supersets rotate on a 3-week cycle. Owner: Training. Date: ???
+
+- **v4.9.453 (1 Dec) — AI model: claude-sonnet-4-5 (retired) → one constant `PHX_AI_MODEL = 'claude-sonnet-5-5'`.**
+  Jon: "Need to fix the fact sonnet version retired". 9 call sites (core/WOD builders, coach, peptide, nutrition
+  helpers) all POST to phoenix-coach.jon-d87.workers.dev with the model in the body. NOT VERIFIED end to end:
+  the sandbox cannot reach the worker (proxy 403), and the worker's source is not in this repo — ??? whether it
+  forwards the model as sent or pins its own. If AI features still fail after this, the worker is where to look
+  (Cloudflare dashboard → Workers → phoenix-coach). Harness AIMODEL forbids a model literal at a call site.

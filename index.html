@@ -3557,7 +3557,12 @@ var sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{
 });
 
 // ====== VERSION / CACHE BUST ======
-var APP_VERSION='4.9.452';
+var APP_VERSION='4.9.453';
+// v4.9.453 — Jon 1 Dec: "Need to fix the fact sonnet version retired". The model was hard-coded as
+// claude-sonnet-4-5 in 9 places (coach, core / WOD builders, peptide + nutrition helpers); it is now
+// one constant, so the next retirement is a one-line change. Calls go through the phoenix-coach
+// worker (source not in this repo), which forwards the model it is sent.
+var PHX_AI_MODEL = 'claude-sonnet-5-5';
 var PHX_AUTH_PENDING_KEY='phoenix_pending_migration';
 function renderVersionDisplays(){
   var splash=document.getElementById('splash-version-display');
@@ -13991,7 +13996,7 @@ function _phxFetchAICore(fmt){
     method:'POST',
     headers:{'Content-Type':'application/json'},
     body:JSON.stringify({
-      model:'claude-sonnet-4-5',
+      model:PHX_AI_MODEL,
       max_tokens:1200,
       messages:[{role:'user',content:_phxBuildCorePrompt(fmt)}]
     })
@@ -18817,7 +18822,7 @@ async function generateProgramme(trigger, checkIn){
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({
-        model: 'claude-sonnet-4-5',
+        model: PHX_AI_MODEL,
         max_tokens: 16000,
         system: PHOENIX_COACHING_PROMPT,
         messages: [{role: 'user', content: profileMsg}]
@@ -36495,7 +36500,7 @@ async function pepGenerateAdvice(){
       method: "POST",
       headers: {"Content-Type":"application/json"},
       body: JSON.stringify({
-        model: "claude-sonnet-4-5",
+        model: PHX_AI_MODEL,
         max_tokens: 900,
         system: PEP_ADVISOR_SYSTEM,
         messages: [{role:"user", content: prompt}]
@@ -37215,7 +37220,7 @@ async function pepExtractMarkers(){
       method: "POST",
       headers: {"Content-Type":"application/json"},
       body: JSON.stringify({
-        model: "claude-sonnet-4-5",
+        model: PHX_AI_MODEL,
         max_tokens: 2000,
         system: PEP_BLOOD_EXTRACT_SYSTEM,
         messages: [{role:"user", content:[
@@ -40668,7 +40673,7 @@ async function _phxLoadCoachWeeklyRecommendation(){
       method: 'POST',
       headers: {'Content-Type':'application/json'},
       body: JSON.stringify({
-        model: 'claude-sonnet-4-5',
+        model: PHX_AI_MODEL,
         max_tokens: 240,
         system: (typeof PHOENIX_COACH_SYSTEM_PROMPT !== 'undefined') ? PHOENIX_COACH_SYSTEM_PROMPT : 'You are the Phoenix Coach.',
         messages: [{role:'user', content: prompt}]
@@ -47110,7 +47115,7 @@ window._phxGenerateTodaySession = async function(sessionType, opts, slot){
       method: 'POST',
       headers: {'Content-Type':'application/json'},
       body: JSON.stringify({
-        model: 'claude-sonnet-4-5',
+        model: PHX_AI_MODEL,
         max_tokens: 4000,
         system: PHOENIX_COACH_SYSTEM_PROMPT,
         messages: [{role:'user', content: prompt}]
@@ -47525,7 +47530,7 @@ async function sendCoachMessage(userMessage){
       method: 'POST',
       headers: {'Content-Type':'application/json'},
       body: JSON.stringify({
-        model: 'claude-sonnet-4-5',
+        model: PHX_AI_MODEL,
         max_tokens: 1000,
         system: PHOENIX_COACH_SYSTEM_PROMPT,
         messages: msgs
@@ -47596,7 +47601,7 @@ async function _mcGenerateOpeningMessage(){
       method: 'POST',
       headers: {'Content-Type':'application/json'},
       body: JSON.stringify({
-        model: 'claude-sonnet-4-5',
+        model: PHX_AI_MODEL,
         max_tokens: 400,
         system: PHOENIX_COACH_SYSTEM_PROMPT,
         messages: [{role:'user', content: openingPrompt}]
@@ -47783,7 +47788,7 @@ async function _phxBuildAIWarmup(sess){
     var resp = await fetch('https://phoenix-coach.jon-d87.workers.dev', {
       method:'POST', headers:{'Content-Type':'application/json'},
       body: JSON.stringify({
-        model:'claude-sonnet-4-5', max_tokens:600,
+        model:PHX_AI_MODEL, max_tokens:600,
         system:'You generate concise, safe, equipment-aware warm-up routines as JSON arrays. Return ONLY the JSON array, never prose.',
         messages:[{role:'user', content: prompt}]
       })

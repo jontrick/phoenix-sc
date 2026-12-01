@@ -654,3 +654,11 @@ end of block 1 → "Easy spin 3 min" 2:58 with the block entry.
   (Jon may be training Sat 28 Nov morning).
 - **v4.9.452 (30 Nov)** — Upper ME finisher B: Bench Dips → Push-Ups ("Dips are annoying on finisher please just make
   press ups"); renamed "Finisher — Push-Ups / Rows / Slams" (its history starts fresh under the new name).
+- **v4.9.454 (1 Dec) — bout log lays out every step.** Jon (screenshot of "Bike sprint 1..7" boxes): "the cals page
+  needs all the exercises in order with the reps and completed maybe - this just doesn't work". The rows were
+  labelled from steps[0] ("Bike sprint N") but were bouts. `draftRunLog` → `draftRunLogBouts` when a log-only spec
+  has >1 step and per-round entry: one card per bout, steps in order (label + "8 s all out" / "1 burpee" /
+  "5 slams"), bike steps take calories (`_draftStepIsMachine`), body-weight steps are ticked, bout ✓ when all
+  done, bout calories + "last N", optional "Rest 85 s" button (rest timer — nothing starts on its own). Score =
+  total; note "rounds: <bout totals>" (draftToBeat unchanged). Values + ticks kept in localStorage
+  `phx_dlb_<id>` for the day. Test BOUTLOG; harness ×1. Browser-proven (bout 1 6 + 5.5 cal, ticks, save 17.5).

@@ -385,7 +385,7 @@ hasNotCode("removeItem('phx_last_write_error');_phxOpenDiagnostic();",
 }
 
 
-has("var APP_VERSION='4.9.453'", 'version is 4.9.453');
+has("var APP_VERSION='4.9.454'", 'version is 4.9.454');
 
 // ── TRAINING — the conditioning screen reopens after iOS kills the app (v4.9.407) ─
 // Browser-proven: open Mon/Wed conditioning → hidden+pagehide → relaunch → #draft-cond back;
@@ -415,6 +415,7 @@ hasCode("return (day === 'field') ? o : window._draftApplyCarry(o, week, day, s)
   const _mm = html.match(/model\s*:\s*['"]claude-[^'"]+['"]/g) || [];
   _mm.length === 0 ? ok('AIMODEL: no hard-coded model at any call site (PHX_AI_MODEL)') : bad('AIMODEL: hard-coded model at a call site: ' + _mm.join(', '));
   has("var PHX_AI_MODEL = 'claude-", 'AIMODEL: one constant names the model');
+  hasCode("return window.draftRunLogBouts(spec, dryRun, onSaved);", 'BOUTLOG: multi-step bouts open the bout sheet');
 }
 hasCode("if(spec && spec.guided && spec.guided.logOnly) return window.draftRunLog(spec, dryRun, onSaved);", 'LOGONLY: machine intervals open the log sheet, not the clock');
 hasCode("if(v){ var sc = _scroller(); sc.scrollTop += v; _move(lastX, lastY, null); }", 'CALDRAG: dragging a tile to the screen edge scrolls the calendar');

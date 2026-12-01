@@ -3557,7 +3557,7 @@ var sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{
 });
 
 // ====== VERSION / CACHE BUST ======
-var APP_VERSION='4.9.453';
+var APP_VERSION='4.9.454';
 // v4.9.453 — Jon 1 Dec: "Need to fix the fact sonnet version retired". The model was hard-coded as
 // claude-sonnet-4-5 in 9 places (coach, core / WOD builders, peptide + nutrition helpers); it is now
 // one constant, so the next retirement is a one-line change. Calls go through the phoenix-coach
@@ -9925,7 +9925,105 @@ window.draftLogRows = function(g){
   var out = []; for(var i = 1; i <= n; i++) out.push(lab + ' ' + i);
   return out;
 };
+// v4.9.454 — Jon 1 Dec (screenshot of the bike log): "the cals page needs all the exercises in order with the
+// reps and completed maybe - this just doesn't work". A bout with more than one step (bike, burpee, bike,
+// slams) is now laid out as it is done: each bout a card, every step in order with its reps; a machine step
+// takes its calories, a body-weight step is ticked. The bout's calories add up; the score and the note
+// ("rounds: <bout totals>") keep the shape draftToBeat reads. A "Rest" button per bout runs the rest clock
+// if he wants it — nothing starts on its own.
+window._draftStepIsMachine = function(st){ return !!(st && !st.tap && /bike|row|ski|sprint/i.test((st.label || '') + ' ' + (st.sub || ''))); };
+window._draftStepText = function(st){
+  if(!st) return '';
+  if(st.tap) return st.sub ? String(st.sub).replace(/,?\s*(back on the bike, )?tap Done\.?$/i, '') : st.label;
+  return (st.secs ? st.secs + ' s ' : '') + (st.sub ? String(st.sub).toLowerCase() : '');
+};
+window.draftRunLogBouts = function(spec, dryRun, onSaved){
+  var g = spec.guided, n = (g.rounds || 1) * (g.blocks || 1), unit = (g.entry && g.entry.unit) || 'cal';
+  var tb = (!dryRun && typeof window.draftToBeat === 'function') ? window.draftToBeat(spec.id) : null;
+  var old = document.getElementById('dg-run'); if(old) old.remove();
+  var ov = document.createElement('div');
+  ov.id = 'dg-run'; ov.setAttribute('data-log', 'bouts');
+  ov.style.cssText = 'position:fixed;inset:0;z-index:9700;display:flex;flex-direction:column;background:#0b0b0b;color:#fff;overflow-y:auto;' +
+    'padding:calc(env(safe-area-inset-top,0px) + 12px) 16px calc(env(safe-area-inset-bottom,0px) + 16px);';
+  var B = 'font-family:var(--font-d);font-weight:900;text-transform:uppercase;letter-spacing:1px;border-radius:var(--radius);cursor:pointer;';
+  var bout = function(r){
+    var pv = tb && tb.per[r] != null ? tb.per[r] : null;
+    return '<div data-bout="' + r + '" style="border:1px solid #2a2a2a;border-radius:var(--radius);padding:10px 12px;margin-top:10px;">' +
+      '<div style="display:flex;align-items:baseline;gap:8px;"><div style="flex:1;font-family:var(--font-d);font-size:15px;font-weight:900;text-transform:uppercase;">Bout ' + (r + 1) + '<span data-bout-ok style="color:#7fd18b;margin-left:8px;display:none;">&#10003;</span></div>' +
+      '<div style="font-size:12px;color:#bbb;"><span data-bout-cal>0</span> ' + _esc(unit) + (pv != null ? ' <span style="color:var(--gold);">&middot; last ' + pv + '</span>' : '') + '</div></div>' +
+      g.steps.map(function(st, k){
+        var m = window._draftStepIsMachine(st);
+        return '<div style="display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid #1d1d1d;">' +
+          '<div style="width:18px;font-family:var(--font-d);font-size:12px;color:#777;">' + (k + 1) + '</div>' +
+          '<div style="flex:1;min-width:0;"><div style="font-size:14px;font-weight:700;">' + _esc(st.label) + '</div><div style="font-size:12px;color:#999;">' + _esc(window._draftStepText(st)) + '</div></div>' +
+          (m ? '<input data-bs="' + r + ':' + k + '" type="number" inputmode="decimal" step="any" placeholder="' + _esc(unit) + '" style="width:84px;padding:10px;text-align:center;font-family:var(--font-d);font-size:18px;font-weight:900;background:#111;border:1px solid #444;border-radius:var(--radius);color:#fff;">'
+             : '<button data-bt="' + r + ':' + k + '" style="width:84px;padding:10px 0;background:none;border:1px solid #444;color:#bbb;font-size:13px;' + B + '">Done</button>') +
+        '</div>';
+      }).join('') +
+      (g.restSec && r < n - 1 ? '<button data-brest="' + r + '" style="margin-top:6px;padding:8px 12px;background:none;border:1px solid #333;color:#999;font-size:11px;' + B + '">Rest ' + g.restSec + ' s</button>' : '') +
+    '</div>';
+  };
+  ov.innerHTML =
+    '<div style="font-family:var(--font-d);font-size:10px;letter-spacing:3px;color:var(--gold);text-transform:uppercase;">' + _esc(spec.format || '') + '</div>' +
+    '<div style="font-family:var(--font-d);font-size:18px;font-weight:900;text-transform:uppercase;margin-top:2px;">' + _esc(spec.name) + '</div>' +
+    '<div style="font-size:13px;color:#bbb;line-height:1.5;margin-top:6px;">Each bout in order. Enter the calories for each bike sprint, tap Done on the rest.' + (g.restSec ? ' ' + g.restSec + ' s rest between bouts.' : '') + '</div>' +
+    (tb ? '<div style="font-size:12px;font-weight:700;color:var(--gold);margin-top:8px;">To beat: ' + tb.last + ' ' + _esc(unit) + (tb.best != null && tb.best > tb.last ? ' \u00b7 best ' + tb.best : '') + '</div>' : '') +
+    Array.apply(null, Array(n)).map(function(_, r){ return bout(r); }).join('') +
+    '<div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:14px;"><div style="font-family:var(--font-d);font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#bbb;">' + _esc((g.entry && g.entry.endLabel) || 'Total') + '</div>' +
+      '<div id="dl-total" style="font-family:var(--font-d);font-size:34px;font-weight:900;">0</div></div>' +
+    '<button id="dl-save" style="width:100%;margin-top:14px;padding:16px;background:var(--gold);border:none;color:#000;font-size:15px;' + B + '">Save</button>' +
+    '<button id="dl-x" style="width:100%;margin-top:10px;padding:13px;background:none;border:1px solid #444;color:#bbb;font-size:12px;' + B + '">Close without saving</button>';
+  document.body.appendChild(ov);
+  var dk = 'phx_dlb_' + spec.id, today = _phxLocalISO();
+  var state = { v: {}, t: {} };
+  try { var kept = JSON.parse(localStorage.getItem(dk) || 'null'); if(kept && kept.date === today && !dryRun){ state.v = kept.v || {}; state.t = kept.t || {}; } } catch(_k){}
+  var boutCal = function(r){ var t = 0, any = false; g.steps.forEach(function(st, k){ var v = parseFloat(state.v[r + ':' + k]); if(!isNaN(v)){ t += v; any = true; } }); return any ? Math.round(t * 10) / 10 : null; };
+  var paint = function(){
+    var tot = 0;
+    Array.prototype.forEach.call(ov.querySelectorAll('[data-bout]'), function(el){
+      var r = +el.getAttribute('data-bout'), c = boutCal(r), done = true;
+      g.steps.forEach(function(st, k){
+        var key = r + ':' + k;
+        if(window._draftStepIsMachine(st)){ if(state.v[key] == null || state.v[key] === '') done = false; }
+        else {
+          if(!state.t[key]) done = false;
+          var b = el.querySelector('[data-bt="' + key + '"]');
+          if(b){ b.style.background = state.t[key] ? '#7fd18b' : 'none'; b.style.color = state.t[key] ? '#000' : '#bbb'; b.style.borderColor = state.t[key] ? '#7fd18b' : '#444'; b.innerHTML = state.t[key] ? '&#10003;' : 'Done'; }
+        }
+      });
+      el.querySelector('[data-bout-cal]').textContent = c == null ? 0 : c;
+      el.querySelector('[data-bout-ok]').style.display = done ? 'inline' : 'none';
+      el.style.borderColor = done ? '#2e5a36' : '#2a2a2a';
+      tot += c || 0;
+    });
+    ov.querySelector('#dl-total').textContent = Math.round(tot * 10) / 10;
+  };
+  var keep = function(){ if(!dryRun) try { localStorage.setItem(dk, JSON.stringify({ date: today, v: state.v, t: state.t })); } catch(_s){} };
+  Array.prototype.forEach.call(ov.querySelectorAll('[data-bs]'), function(el){ var k = el.getAttribute('data-bs'); if(state.v[k] != null) el.value = state.v[k]; });
+  paint();
+  ov.addEventListener('input', function(e){ var k = e.target.getAttribute && e.target.getAttribute('data-bs'); if(k == null) return; state.v[k] = e.target.value; keep(); paint(); });
+  ov.addEventListener('click', function(e){
+    var t = e.target.closest ? e.target.closest('[data-bt],[data-brest]') : null; if(!t) return;
+    if(t.hasAttribute('data-bt')){ var k = t.getAttribute('data-bt'); state.t[k] = !state.t[k]; keep(); paint(); return; }
+    if(t.hasAttribute('data-brest') && typeof startRestTimer === 'function'){ try { startRestTimer(g.restSec, 'Bout ' + (+t.getAttribute('data-brest') + 2), '', '', 'Easy spin', true); } catch(_r){} }
+  });
+  ov.querySelector('#dl-x').onclick = function(){ ov.remove(); };
+  ov.querySelector('#dl-save').onclick = function(){
+    var per = []; for(var r = 0; r < n; r++) per.push(boutCal(r));
+    if(!per.some(function(x){ return x != null; })){ if(typeof window._blabCalToast === 'function') window._blabCalToast('Enter at least one bike sprint, or close without saving', 'error'); return; }
+    var total = Math.round(per.reduce(function(a, x){ return a + (x || 0); }, 0) * 10) / 10;
+    if(typeof _phxSaveScore === 'function' && !dryRun){
+      var s2 = Object.assign({}, spec); delete s2.guided;
+      _phxSaveScore(s2, total, 'rounds: ' + per.map(function(x){ return x == null ? '-' : x; }).join(', '));
+      try { localStorage.removeItem(dk); } catch(_r){}
+    }
+    ov.remove();
+    if(typeof onSaved === 'function') onSaved(total);
+  };
+  return ov;
+};
 window.draftRunLog = function(spec, dryRun, onSaved){
+  if(spec && spec.guided && (spec.guided.steps || []).length > 1 && (spec.guided.entry || {}).per === 'round') return window.draftRunLogBouts(spec, dryRun, onSaved);
   var g = spec.guided, rows = window.draftLogRows(g), unit = (g.entry && g.entry.unit) || '';
   var tb = (!dryRun && typeof window.draftToBeat === 'function') ? window.draftToBeat(spec.id) : null;
   var old = document.getElementById('dg-run'); if(old) old.remove();

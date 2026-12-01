@@ -6204,6 +6204,14 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
     const st = app.window.blabGetState(); st.draftInjuries = [{ area: 'ham', fromWeek: 1, toWeek: 99 }]; app.window.blabSaveState(st);
     assert.ok(!/Glute-Ham/.test(JSON.stringify(app.blabGetSessionData(4, 4).exercises)), 'hamstring mode still swaps his pick');
   });
+  test('BOUTLOG: a multi-step bout logs every step in order — bike sprints take calories, burpees / slams are ticked (Jon, 1 Dec)', () => {
+    startDraft();
+    const st = app.window.blabGetState(); st.draftCalf = { fromWeek: 4, toWeek: 6 }; app.window.blabSaveState(st);
+    const g = app.blabGetSessionData(5, 1).conditioning.find((p) => p.title === 'Repeated-Effort Bouts').spec.guided;
+    assert.ok(g.logOnly && g.steps.length >= 3 && g.entry.per === 'round', 'routes to the bout sheet');
+    assert.deepEqual(g.steps.map((x) => app.window._draftStepIsMachine(x)), g.steps.map((x) => /Bike/.test(x.label)), 'bike steps take calories, the rest are ticks');
+    assert.deepEqual(g.steps.map((x) => app.window._draftStepText(x)), g.steps.map((x) => x.tap ? (/Burpee/.test(x.label) ? '1 burpee' : (/slam/i.test(x.label) ? '5 slams' : '10 m, drive')) : '8 s all out'));
+  });
   test('KGGATE: a dropped decimal is caught before it is logged, and the likely number is offered (Jon, 24 Nov)', () => {
     const sus = app.window._phxKgSuspect, gu = app.window._phxKgGuesses;
     assert.equal(sus(1250, 12.5), true, '1250 on a 12.5 kg pull-up');

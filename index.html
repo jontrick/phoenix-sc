@@ -3557,7 +3557,7 @@ var sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{
 });
 
 // ====== VERSION / CACHE BUST ======
-var APP_VERSION='4.9.459';
+var APP_VERSION='4.9.460';
 // v4.9.453 — Jon 1 Dec: "Need to fix the fact sonnet version retired". The model was hard-coded as
 // claude-sonnet-4-5 in 9 places (coach, core / WOD builders, peptide + nutrition helpers); it is now
 // one constant, so the next retirement is a one-line change. Calls go through the phoenix-coach
@@ -8467,7 +8467,7 @@ window.draftUpcomingExerciseNames = function(){
   ((cal && cal.sessions) || []).forEach(function(e){
     if(!e || !e.blabWeek || e.status === 'completed' || e.scheduledDate < t) return;
     var cw = window._draftContentWeek(e.blabWeek, e.blabDay, s);
-    var x = window._draftGetSessionRaw(cw.w, cw.d, s, false);
+    var x = window._draftGetSessionRaw(cw.w, cw.d, s, false, e.blabWeek);
     if(!x || x.conditioning || /^(Retest|Lift Test)/.test(x.name || '')) return;   // drills are not lifts
     (x.exercises || []).forEach(function(ex){
       var ns = (ex.movements && ex.movements.length) ? ex.movements.map(function(m){ return m.name; }) : [ex.name];
@@ -8511,7 +8511,7 @@ window.draftGetSessionData = function(week, day, s){
   if(!s) return null;
   var calf = window._draftCalfOn(s, (day === 'field') ? 2 : week);
   var _cw = (day === 'field') ? { w: week, d: day } : window._draftContentWeek(week, day, s);
-  var o = window._draftGetSessionRaw(_cw.w, _cw.d, s, calf);
+  var o = window._draftGetSessionRaw(_cw.w, _cw.d, s, calf, week);
   if(calf) o = window._draftCalfSwap(o);
   if(day !== 'field') o = window._draftInjurySwap(o, s, week);
   return (day === 'field') ? o : window._draftApplyCarry(o, week, day, s);
@@ -8607,6 +8607,19 @@ window._draftPush1124 = function(){
     if(typeof renderTodayScreen === 'function') try { renderTodayScreen(); } catch(_r){}
     return !!(r && r.ok);
   } catch(_e){ if(typeof _phxRecordWriteError === 'function') _phxRecordWriteError('draft.push1124', _e, {}); return false; }
+};
+// v4.9.460 — Jon only, once. The 15/15 ramp starts the calendar week holding Mon 7 Dec at 2 x 8.
+window._draftRamp1202 = function(){
+  try {
+    var uid = currentSession && currentSession.user && currentSession.user.id;
+    if(uid !== 'df7fc046-0dd6-4416-b0ce-44b55fa2fb8e') return false;
+    var s = window.blabGetState(); if(!s || s.programme !== 'draft' || !s.draft || s.draft.ramp1515 || s.draft.ramp1202) return false;
+    var cal = window.blabCalGet(), w = 0;
+    ((cal && cal.sessions) || []).forEach(function(e){ if(e && e.blabWeek && e.scheduledDate <= '2026-12-07' && e.blabWeek > w) w = e.blabWeek; });
+    if(!w) return false;
+    s.draft.ramp1202 = true; s.draft.ramp1515 = { from: w, start: 8 }; window.blabSaveState(s);
+    return true;
+  } catch(_e){ if(typeof _phxRecordWriteError === 'function') _phxRecordWriteError('draft.ramp1202', _e, {}); return false; }
 };
 // The Adjust Plan sheet, from the Programme calendar. Each control does one thing in the app, so a
 // change to the plan never needs a developer: move a session (tap / drag), push testing back, end a
@@ -8726,7 +8739,7 @@ window._draftApplyCarry = function(o, week, day, s){
     if(c.toW !== week || c.toD !== day) return;
     var calfF = window._draftCalfOn(s, c.fromW);
     var _cwF = window._draftContentWeek(c.fromW, c.fromD, s);
-    var src = window._draftGetSessionRaw(_cwF.w, _cwF.d, s, calfF);
+    var src = window._draftGetSessionRaw(_cwF.w, _cwF.d, s, calfF, c.fromW);
     if(calfF) src = window._draftCalfSwap(src);
     src = window._draftInjurySwap(src, s, c.fromW);
     var ex = src && Array.isArray(src.exercises) ? src.exercises.filter(function(e){ return e && e.name === c.name; })[0] : null;
@@ -8770,7 +8783,7 @@ window._draftCarry1119 = function(){
     return true;
   } catch(_e){ if(typeof _phxRecordWriteError === 'function') _phxRecordWriteError('draft.carry1119', _e, {}); return false; }
 };
-window._draftGetSessionRaw = function(week, day, s, calf){
+window._draftGetSessionRaw = function(week, day, s, calf, calWeek){
   var _field = (day === 'field');          // v4.9.378 — the split-off field-test session
   week = parseInt(week, 10); day = _field ? 5 : parseInt(day, 10);
   if(!(week >= 1 && week <= 6 && day >= 1 && day <= 6)) return null;
@@ -8955,6 +8968,16 @@ window._draftGetSessionRaw = function(week, day, s, calf){
     var ivSets = (LC >= 4) ? 3 : 2;
     var ivMins = [null, 5, 6, 6, 7, 8][LC];
     var ivReps = ivMins * 2;
+    // v4.9.460 — Jon 2 Dec, after managing 1 block of the 12: "this may need to be scaled (2x8 week 1 /
+    // x 9 week 2 etc)". s.draft.ramp1515 = { from: calendar week, start: 8 }: from that calendar week the
+    // 15/15 is 2 blocks of start + (weeks since), never more than his level's count. Calendar weeks, so
+    // the repeated Week 5 still climbs.
+    var _rp = s && s.draft && s.draft.ramp1515;
+    if(_rp && calWeek >= _rp.from){
+      ivSets = 2;
+      ivReps = Math.min(ivReps, (parseInt(_rp.start, 10) || 8) + (calWeek - _rp.from));
+      ivMins = ivReps / 2;
+    }
     var ivDist = [null, 55, 60, 65, 70, 75][LC];
     var gymC = (t === 1) || calf;   // v4.9.436 — the calf weeks run the gym versions
     var gymBoutTxt = '8 s all-out bike sprint, 1 burpee, 8 s all-out bike sprint' + (effortsPerBout === 3 ? (calf ? ', 5 med ball slams' : ', 10 m prowler push') : '');
@@ -9473,7 +9496,7 @@ window.draftReconcileCustoms = function(){
   var tries = 0;
   function tick(){
     tries++;
-    try { if(typeof currentSession !== 'undefined' && currentSession && currentSession.user && window.blabGetState && window.blabGetState()){ window.draftReconcileCustoms(); window._draftRepairSat7(); window._draftReschedule1109(); window._draftRepairWed11(); window._draftSeedNote1112(); window._draftReschedule1115(); window._draftCalf1118(); window._draftCarry1119(); window._draftPush1124(); return; } } catch(_e){}
+    try { if(typeof currentSession !== 'undefined' && currentSession && currentSession.user && window.blabGetState && window.blabGetState()){ window.draftReconcileCustoms(); window._draftRepairSat7(); window._draftReschedule1109(); window._draftRepairWed11(); window._draftSeedNote1112(); window._draftReschedule1115(); window._draftCalf1118(); window._draftCarry1119(); window._draftPush1124(); window._draftRamp1202(); return; } } catch(_e){}
     if(tries < 40 && typeof setTimeout === 'function') setTimeout(tick, 3000);
   }
   if(typeof setTimeout === 'function') setTimeout(tick, 5000);

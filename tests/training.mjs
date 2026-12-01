@@ -6970,4 +6970,16 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
     const run = app.blabGetSessionData(4, 1).conditioning.find((p) => p.title === '15/15 Intervals').spec.guided;
     assert.ok(run.restSec > 0 && run.steps[0].secs === 15, 'a cycle needs a window and a rest to give back to');
   });
+  test('RAMP1515: from the ramp week the 15/15 is 2 blocks of 8, 9, 10 ... capped at the level count (Jon, 2 Dec)', () => {
+    startDraft();
+    const g15 = (w) => app.blabGetSessionData(w, 1).conditioning.find((p) => p.title === '15/15 Intervals');
+    const before = g15(4).spec.guided;
+    const st = read(KEY); st.draft.ramp1515 = { from: 4, start: 8 }; seed(KEY, st);
+    const a = g15(4), b = g15(5);
+    assert.deepEqual([a.spec.guided.blocks, a.spec.guided.rounds], [2, Math.min(8, before.rounds)]);
+    assert.ok(/2 blocks of 8 /.test(a.presc) && /2 BLOCKS \u00d7 8 /.test(a.spec.format), a.presc + ' | ' + a.spec.format);
+    if (b.spec) assert.equal(b.spec.guided.rounds, Math.min(9, before.rounds), 'one more a week');
+    const st2 = read(KEY); st2.draft.ramp1515 = { from: 1, start: 8 }; seed(KEY, st2);
+    assert.ok(g15(4).spec.guided.rounds <= before.rounds, 'never above the level count');
+  });
 }

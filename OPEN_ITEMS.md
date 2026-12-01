@@ -825,3 +825,6 @@ than the exercise (#2), one PB slot for every circuit (#3), and the same shape a
   no worker change needed. Not verified end to end (sandbox cannot reach the worker: proxy 403) — Jon to try one AI
   feature. Worker source is still not in this repo; the key is hard-coded in it, not a Cloudflare secret.
   Harness AIMODEL forbids a model literal at a call site.
+- **Training — next block: build the 15/15 starting point into the programme / Adjust Plan** (2 Dec). Jon could
+  not finish 2 × 12 at his conditioning level; v4.9.460 ramps him 2 × 8, +1 a week, via `s.draft.ramp1515`, set
+  for him only. A new user at the same level would hit the same wall. Owner: Training. Date: ???

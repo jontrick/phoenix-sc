@@ -701,3 +701,10 @@ end of block 1 → "Easy spin 3 min" 2:58 with the block entry.
   "Bike calories — total for the N sprints" box. Any unit ending in a calories box: the last tick only focuses the
   box; committing the box starts the rest (once); unit r+1 is dimmed + untappable with "Enter <unit> r's calories
   first" until it is filled. Supersedes 457's "rest on round 12". Browser-proven for bouts and 15/15.
+- **v4.9.460 (2 Dec) — 15/15 ramp.** Jon, after managing 1 of the 2 blocks of 12: "this may need to be scaled
+  (2x8 week 1 / x 9 week 2 etc)". `s.draft.ramp1515 = {from: calWeek, start: 8}` → from that calendar week the
+  15/15 (bike and run) is 2 blocks of start + (calWeek − from), capped at the level's count. `_draftGetSessionRaw`
+  takes a 5th arg `calWeek` (all three callers pass it). `_draftRamp1202` (Jon only, once) sets from = the
+  calendar week holding Mon 7 Dec = week 7. With his push-back that is the ONLY 15/15 left in this block
+  (week 8 Monday is the Bronco retest), so in practice: Mon 7 Dec = 2 × 8. Sandbox-proven on his calendar shape.
+  Archive `_draftRamp1202` after 7 Dec.

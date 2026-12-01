@@ -3557,7 +3557,7 @@ var sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{
 });
 
 // ====== VERSION / CACHE BUST ======
-var APP_VERSION='4.9.454';
+var APP_VERSION='4.9.455';
 // v4.9.453 — Jon 1 Dec: "Need to fix the fact sonnet version retired". The model was hard-coded as
 // claude-sonnet-4-5 in 9 places (coach, core / WOD builders, peptide + nutrition helpers); it is now
 // one constant, so the next retirement is a one-line change. Calls go through the phoenix-coach
@@ -9940,6 +9940,11 @@ window._draftStepText = function(st){
 window.draftRunLogBouts = function(spec, dryRun, onSaved){
   var g = spec.guided, n = (g.rounds || 1) * (g.blocks || 1), unit = (g.entry && g.entry.unit) || 'cal';
   var tb = (!dryRun && typeof window.draftToBeat === 'function') ? window.draftToBeat(spec.id) : null;
+  // v4.9.455 — Jon 1 Dec: "need a weight for med ball - this always needed - start with what recommended
+  // from lifts". Prefilled from this drill's last ball, else the Ball Slams weight from his lift finishers.
+  var ballStep = g.steps.some(function(st){ return /ball|slam/i.test(st.label || ''); });
+  var _rec = ((window.blabGetState && window.blabGetState()) || {}).records || {};
+  var ballPrev = parseFloat(_rec['Med ball slams_wt']) || parseFloat(_rec['Ball Slams_wt']) || 0;
   var old = document.getElementById('dg-run'); if(old) old.remove();
   var ov = document.createElement('div');
   ov.id = 'dg-run'; ov.setAttribute('data-log', 'bouts');
@@ -9968,6 +9973,9 @@ window.draftRunLogBouts = function(spec, dryRun, onSaved){
     '<div style="font-family:var(--font-d);font-size:18px;font-weight:900;text-transform:uppercase;margin-top:2px;">' + _esc(spec.name) + '</div>' +
     '<div style="font-size:13px;color:#bbb;line-height:1.5;margin-top:6px;">Each bout in order. Enter the calories for each bike sprint, tap Done on the rest.' + (g.restSec ? ' ' + g.restSec + ' s rest between bouts.' : '') + '</div>' +
     (tb ? '<div style="font-size:12px;font-weight:700;color:var(--gold);margin-top:8px;">To beat: ' + tb.last + ' ' + _esc(unit) + (tb.best != null && tb.best > tb.last ? ' \u00b7 best ' + tb.best : '') + '</div>' : '') +
+    (ballStep ? '<div style="display:flex;align-items:center;gap:10px;margin-top:12px;padding:10px 12px;border:1px solid var(--gold);border-radius:var(--radius);">' +
+      '<div style="flex:1;"><div style="font-size:14px;font-weight:700;">Med ball weight</div><div style="font-size:12px;color:#999;">' + (ballPrev ? 'Last used ' + ballPrev + ' kg' : 'Needed to save') + '</div></div>' +
+      '<input id="dl-ball" type="number" inputmode="decimal" step="any" placeholder="kg" value="' + (ballPrev || '') + '" style="width:84px;padding:10px;text-align:center;font-family:var(--font-d);font-size:18px;font-weight:900;background:#111;border:1px solid #444;border-radius:var(--radius);color:#fff;"></div>' : '') +
     Array.apply(null, Array(n)).map(function(_, r){ return bout(r); }).join('') +
     '<div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:14px;"><div style="font-family:var(--font-d);font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#bbb;">' + _esc((g.entry && g.entry.endLabel) || 'Total') + '</div>' +
       '<div id="dl-total" style="font-family:var(--font-d);font-size:34px;font-weight:900;">0</div></div>' +
@@ -10004,23 +10012,44 @@ window.draftRunLogBouts = function(spec, dryRun, onSaved){
   ov.addEventListener('input', function(e){ var k = e.target.getAttribute && e.target.getAttribute('data-bs'); if(k == null) return; state.v[k] = e.target.value; keep(); paint(); });
   ov.addEventListener('click', function(e){
     var t = e.target.closest ? e.target.closest('[data-bt],[data-brest]') : null; if(!t) return;
-    if(t.hasAttribute('data-bt')){ var k = t.getAttribute('data-bt'); state.t[k] = !state.t[k]; keep(); paint(); return; }
-    if(t.hasAttribute('data-brest') && typeof startRestTimer === 'function'){ try { startRestTimer(g.restSec, 'Bout ' + (+t.getAttribute('data-brest') + 2), '', '', 'Easy spin', true); } catch(_r){} }
+    if(t.hasAttribute('data-bt')){
+      var k = t.getAttribute('data-bt'); state.t[k] = !state.t[k]; keep(); paint();
+      // v4.9.455 — Jon 1 Dec: "When hit done on med ball slams the 85sec rest time starts auto with the
+      // screen showing coming up set". Ticking the LAST step of a bout starts the rest, showing the next bout.
+      var pr = k.split(':').map(Number);
+      if(state.t[k] && pr[1] === g.steps.length - 1 && pr[0] < n - 1 && g.restSec) window._draftBoutRest(spec, g, pr[0] + 1);
+      return;
+    }
+    if(t.hasAttribute('data-brest')) window._draftBoutRest(spec, g, +t.getAttribute('data-brest') + 1);
   });
   ov.querySelector('#dl-x').onclick = function(){ ov.remove(); };
   ov.querySelector('#dl-save').onclick = function(){
     var per = []; for(var r = 0; r < n; r++) per.push(boutCal(r));
     if(!per.some(function(x){ return x != null; })){ if(typeof window._blabCalToast === 'function') window._blabCalToast('Enter at least one bike sprint, or close without saving', 'error'); return; }
     var total = Math.round(per.reduce(function(a, x){ return a + (x || 0); }, 0) * 10) / 10;
+    var ballKg = ballStep ? parseFloat((ov.querySelector('#dl-ball') || {}).value) : null;
+    if(ballStep && !(ballKg > 0)){ if(typeof window._blabCalToast === 'function') window._blabCalToast('Enter the med ball weight', 'error'); var bi = ov.querySelector('#dl-ball'); if(bi) bi.focus(); return; }
     if(typeof _phxSaveScore === 'function' && !dryRun){
       var s2 = Object.assign({}, spec); delete s2.guided;
-      _phxSaveScore(s2, total, 'rounds: ' + per.map(function(x){ return x == null ? '-' : x; }).join(', '));
+      _phxSaveScore(s2, total, 'rounds: ' + per.map(function(x){ return x == null ? '-' : x; }).join(', ') + (ballStep ? ' · ball ' + ballKg + ' kg' : ''));
+      if(ballStep) try { var _bs = window.blabGetState(); _bs.records = _bs.records || {}; _bs.records['Med ball slams_wt'] = ballKg; window.blabSaveState(_bs); } catch(_w){}
       try { localStorage.removeItem(dk); } catch(_r){}
     }
     ov.remove();
     if(typeof onSaved === 'function') onSaved(total);
   };
   return ov;
+};
+// The rest between bouts, above the log sheet, with the coming bout laid out under the clock.
+window._draftBoutRest = function(spec, g, nextIdx){
+  if(typeof startRestTimer !== 'function') return false;
+  try {
+    startRestTimer(g.restSec, 'Bout ' + (nextIdx + 1) + ' coming up', '', '', 'Easy spin', true);
+    var ro = document.getElementById('rest-overlay'); if(ro) ro.style.zIndex = '9800';
+    window.draftRestBrief({ title: 'Bout ' + (nextIdx + 1) + ' of ' + ((g.rounds || 1) * (g.blocks || 1)), spec: { format: spec.format },
+      presc: g.steps.map(function(st){ return st.label + ': ' + window._draftStepText(st) + '.'; }).join(' ') });
+    return true;
+  } catch(_e){ return false; }
 };
 window.draftRunLog = function(spec, dryRun, onSaved){
   if(spec && spec.guided && (spec.guided.steps || []).length > 1 && (spec.guided.entry || {}).per === 'round') return window.draftRunLogBouts(spec, dryRun, onSaved);
@@ -15173,6 +15202,7 @@ window._phxCancelCountIn = _phxCancelCountIn;
 function startRestTimer(secs,nextLabel,nextKg,nextReps,cue,isPrescribed,onDone){
   // v4.9.435 — a drill brief shown by the between-drills rest belongs to that rest only.
   var _rtDrill=document.getElementById('rt-drill'); if(_rtDrill) _rtDrill.remove();
+  var _rtOv=document.getElementById('rest-overlay'); if(_rtOv) _rtOv.style.zIndex='';   // v4.9.455 — a raised rest is per-call
   rtTotal=secs;
   rtEndTime=Date.now()+(secs*1000);
   // v4.9.97: store (or clear) the completion callback. Callers that don't pass one — e.g. the

@@ -662,3 +662,11 @@ end of block 1 → "Easy spin 3 min" 2:58 with the block entry.
   done, bout calories + "last N", optional "Rest 85 s" button (rest timer — nothing starts on its own). Score =
   total; note "rounds: <bout totals>" (draftToBeat unchanged). Values + ticks kept in localStorage
   `phx_dlb_<id>` for the day. Test BOUTLOG; harness ×1. Browser-proven (bout 1 6 + 5.5 cal, ticks, save 17.5).
+- **v4.9.455 (1 Dec) — bout sheet: auto rest + med ball weight.** Jon: "When hit done on med ball slams the 85sec
+  rest time starts auto with the screen showing coming up set. Also need a weight for med ball - this always needed -
+  start with what recommended from lifts". Ticking the LAST step of a bout (not the last bout) → `_draftBoutRest`:
+  `startRestTimer(restSec, 'Bout N coming up')`, rest overlay raised to z 9800 above the sheet (reset on every
+  startRestTimer), `draftRestBrief` lists the next bout's steps. Med ball weight field when a step is a ball/slam:
+  prefilled from records 'Med ball slams_wt', else 'Ball Slams_wt' (his lift finishers); Save refuses without it;
+  saved in the note (" · ball N kg") and records 'Med ball slams_wt'. Browser-proven (prefill 9, rest 1:24 with
+  Bout 2 listed, save blocked empty, saved 10 kg).

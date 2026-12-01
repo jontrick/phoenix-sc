@@ -683,3 +683,14 @@ end of block 1 → "Easy spin 3 min" 2:58 with the block entry.
   unit = Round 1..12 (tap, "15 s hard / 15 s easy") + "Block calories" (machine). Rest trigger is now the LAST TICK
   step of a unit (bout: slams; block: round 12), once per unit; units with no ticks still start on the machine
   number. Browser-proven: 11 ticks no rest, 12th → 2:59 "Block 2 coming up", calories after → no second rest.
+- **v4.9.458 (2 Dec, 05:0x — Jon about to train, he asked for it first) — keep the screen on + session clock.**
+  Jon: "there is nothing stopping the screen time out can you ensure that is built in ... please always make this
+  the case - also maybe a total time timer too running throughout". (1) `_phxKeepAwakeHere` now also covers the
+  conditioning overlay, the drill sheet (#dg-run), the count-in, an active rest and #screen-session; besides the
+  wake-lock request it plays a 1.5 KB silent muted looping invisible mp4 (`_phxNoSleep`, the NoSleep technique —
+  works where the Wake Lock API is refused/dropped in an installed iOS web app). Started on a tap (pointerdown,
+  overlay open, sheet open), paused when no training surface is open. Settings → Diagnostic shows "keep-awake
+  video". (2) Session clock: starts at his first Start / Mark done / set tick (`draftSessClockStart`, localStorage
+  `phx_sclock_<w:d:date>`, timestamp so it survives locks / reopen), shown in the overlay header (#dc-clock) and
+  the drill sheet (#dl-clock), stopped at Complete into `phx_sclock_hist[sessName]`; header shows "last mm:ss".
+  Browser-proven (video playing, clocks ticking, history written, video paused on Today). NOT proven on iOS.

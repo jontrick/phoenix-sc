@@ -3557,7 +3557,7 @@ var sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{
 });
 
 // ====== VERSION / CACHE BUST ======
-var APP_VERSION='4.9.457';
+var APP_VERSION='4.9.458';
 // v4.9.453 — Jon 1 Dec: "Need to fix the fact sonnet version retired". The model was hard-coded as
 // claude-sonnet-4-5 in 9 places (coach, core / WOD builders, peptide + nutrition helpers); it is now
 // one constant, so the next retirement is a one-line change. Calls go through the phoenix-coach
@@ -9991,7 +9991,8 @@ window.draftRunLogBouts = function(spec, dryRun, onSaved){
   };
   ov.innerHTML =
     '<div style="font-family:var(--font-d);font-size:10px;letter-spacing:3px;color:var(--gold);text-transform:uppercase;">' + _esc(spec.format || '') + '</div>' +
-    '<div style="font-family:var(--font-d);font-size:18px;font-weight:900;text-transform:uppercase;margin-top:2px;">' + _esc(spec.name) + '</div>' +
+    '<div style="display:flex;align-items:baseline;gap:10px;margin-top:2px;"><div style="flex:1;font-family:var(--font-d);font-size:18px;font-weight:900;text-transform:uppercase;">' + _esc(spec.name) + '</div>' +
+      '<div style="text-align:right;"><div id="dl-clock" style="font-family:var(--font-d);font-size:20px;font-weight:900;color:var(--gold);">' + (window._draftOpenWD ? window.draftSessClockText(window._draftOpenWD[0], window._draftOpenWD[1]) : '') + '</div><div style="font-size:9px;letter-spacing:2px;color:#777;text-transform:uppercase;">Session</div></div></div>' +
     '<div style="font-size:13px;color:#bbb;line-height:1.5;margin-top:6px;">' + (U.name === 'Block' ? 'Tick each round as you finish it. The rest starts when you tick the last round \u2014 enter the block\u2019s calories during it.' : U.steps.length > 1 ? 'Each ' + _esc(U.name.toLowerCase()) + ' in order. Enter the machine numbers, tap Done on the rest.' : 'Run it on the machine. Enter the ' + (unit === 'm' ? 'metres' : 'calories') + ' after each ' + _esc(U.name.toLowerCase()) + '.') +
       (U.rest && U.name !== 'Block' ? ' The rest starts by itself when a ' + _esc(U.name.toLowerCase()) + ' is done.' : '') + '</div>' +
     (tb ? '<div style="font-size:12px;font-weight:700;color:var(--gold);margin-top:8px;">To beat: ' + tb.last + ' ' + _esc(unit) + (tb.best != null && tb.best > tb.last ? ' \u00b7 best ' + tb.best : '') + '</div>' : '') +
@@ -10004,6 +10005,7 @@ window.draftRunLogBouts = function(spec, dryRun, onSaved){
     '<button id="dl-save" style="width:100%;margin-top:14px;padding:16px;background:var(--gold);border:none;color:#000;font-size:15px;' + B + '">Save</button>' +
     '<button id="dl-x" style="width:100%;margin-top:10px;padding:13px;background:none;border:1px solid #444;color:#bbb;font-size:12px;' + B + '">Close without saving</button>';
   document.body.appendChild(ov);
+  if(typeof _phxKeepAwakeHere === 'function') _phxKeepAwakeHere();   // v4.9.458 — opened by a tap: keep the screen on
   var dk = 'phx_dlb_' + spec.id, today = _phxLocalISO();
   var state = { v: {}, t: {} };
   try { var kept = JSON.parse(localStorage.getItem(dk) || 'null'); if(kept && kept.date === today && !dryRun){ state.v = kept.v || {}; state.t = kept.t || {}; } } catch(_k){}
@@ -10607,6 +10609,50 @@ window.draftNextTimedPart = function(parts, fromIdx, st){
   }
   return -1;
 };
+// ── v4.9.458 SESSION CLOCK ───────────────────────────────────────────────
+// Jon 2 Dec: "maybe a total time timer too running throughout so can look at speeding up transitions and other
+// exercises". Starts at his first action in the session (Start / Mark done / a set tick), runs through every
+// drill, rest and sheet, stops at Complete; the total is kept per session name so the next one shows "last".
+// Timestamp-based (survives the screen locking and the app reopening the same day).
+window._draftSessKey = function(week, day){ return 'phx_sclock_' + week + ':' + day + ':' + _phxLocalISO(); };
+window.draftSessClockStart = function(week, day){
+  try { var k = window._draftSessKey(week, day); if(!localStorage.getItem(k)) localStorage.setItem(k, String(Date.now())); } catch(_e){}
+};
+window.draftSessElapsed = function(week, day){
+  try { var t0 = parseInt(localStorage.getItem(window._draftSessKey(week, day)), 10); return t0 > 0 ? Math.max(0, Math.floor((Date.now() - t0) / 1000)) : null; } catch(_e){ return null; }
+};
+window._draftFmtClock = function(sec){
+  if(sec == null) return '';
+  var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), x = sec % 60;
+  return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0');
+};
+window.draftSessClockText = function(week, day){
+  var e = window.draftSessElapsed(week, day);
+  return e == null ? '0:00' : window._draftFmtClock(e);
+};
+window.draftSessLast = function(name){
+  try { var H = JSON.parse(localStorage.getItem('phx_sclock_hist') || '{}'); var l = (H[name] || []).slice(-1)[0]; return l ? window._draftFmtClock(l.secs) : null; } catch(_e){ return null; }
+};
+window.draftSessClockStop = function(week, day, name){
+  var e = window.draftSessElapsed(week, day); if(e == null) return null;
+  try {
+    var H = JSON.parse(localStorage.getItem('phx_sclock_hist') || '{}');
+    (H[name] = H[name] || []).push({ date: _phxLocalISO(), secs: e });
+    if(H[name].length > 20) H[name] = H[name].slice(-20);
+    localStorage.setItem('phx_sclock_hist', JSON.stringify(H));
+    localStorage.removeItem(window._draftSessKey(week, day));
+  } catch(_s){}
+  return e;
+};
+// One ticker paints every clock on screen (overlay header + the drill sheet), once a second.
+setInterval(function(){
+  try {
+    var wd = window._draftOpenWD; if(!wd) return;
+    var txt = window.draftSessClockText(wd[0], wd[1]);
+    var a = document.getElementById('dc-clock'); if(a) a.textContent = txt;
+    var b = document.getElementById('dl-clock'); if(b) b.textContent = txt;
+  } catch(_e){}
+}, 1000);
 window.draftOpenConditioning = function(week, day, sess){
   window._draftOpenWD = [week, day];   // v4.9.373 — the reps listener needs to know which session
   sess = sess || window.blabGetSessionData(week, day);
@@ -10619,6 +10665,7 @@ window.draftOpenConditioning = function(week, day, sess){
   ov.style.cssText = 'position:fixed;inset:0;z-index:9500;background:var(--bg);overflow-y:auto;-webkit-overflow-scrolling:touch;' +
     'padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px);';
   document.body.appendChild(ov);
+  if(typeof _phxKeepAwakeHere === 'function') _phxKeepAwakeHere();   // v4.9.458 — keep the screen on from the first tap
   var dry = !!window._blabDryRun;
   // v4.9.407 — Jon 12 Nov: "the screen times out and then reverts back to the main day
   // screen". Only #screen-session was ever marked for reopening; this overlay never was, so
@@ -10639,7 +10686,8 @@ window.draftOpenConditioning = function(week, day, sess){
     var h = '<div style="padding:16px 18px 40px;max-width:640px;margin:0 auto;">';
     h += '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">' +
          '<button data-dc="close" style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:9px 14px;font-family:var(--font-d);font-size:12px;color:var(--text2);">&larr; Back</button>' +
-         '<div style="font-family:var(--font-d);font-size:11px;color:var(--text3);">' + nDone + ' / ' + parts.length + ' done</div></div>';
+         '<div style="text-align:right;"><div id="dc-clock" style="font-family:var(--font-d);font-size:18px;font-weight:900;color:var(--gold);">' + window.draftSessClockText(week, day) + '</div>' +
+         '<div style="font-family:var(--font-d);font-size:11px;color:var(--text3);">' + nDone + ' / ' + parts.length + ' done' + (window.draftSessLast(sess.name) ? ' &middot; last ' + window.draftSessLast(sess.name) : '') + '</div></div></div>';
     h += '<div style="font-family:var(--font-d);font-size:10px;letter-spacing:3px;text-transform:uppercase;color:var(--gold);margin-top:10px;">' +
          ((typeof window.trnEyebrow === 'function') ? window.trnEyebrow(week) : 'Week ' + week) + (dry ? ' &middot; preview' : '') + '</div>';
     h += '<div style="font-family:var(--font-d);font-size:26px;font-weight:900;text-transform:uppercase;color:var(--text);line-height:1.05;margin:4px 0 14px;">' + _esc(sess.name) + '</div>';
@@ -10735,6 +10783,8 @@ window.draftOpenConditioning = function(week, day, sess){
     if(e.target && e.target.hasAttribute && (e.target.hasAttribute('data-dc-kg') || e.target.hasAttribute('data-dc-reps') || e.target.hasAttribute('data-dc-in'))) return;   // typing in a kg / in / reps box
     var t = e.target.closest ? e.target.closest('[data-dc],[data-dc-start],[data-dc-alt],[data-dc-chk],[data-dc-set]') : null;
     if(!t) return;
+    // v4.9.458 — the session clock starts with the first thing he does in the session.
+    if(!dry && (t.hasAttribute('data-dc-start') || t.hasAttribute('data-dc-alt') || t.hasAttribute('data-dc-chk') || t.hasAttribute('data-dc-set'))) window.draftSessClockStart(week, day);
     if(t.hasAttribute('data-dc-start') || t.hasAttribute('data-dc-alt')){
       var p = parts[parseInt(t.getAttribute(t.hasAttribute('data-dc-start') ? 'data-dc-start' : 'data-dc-alt'), 10)];
       var spec = t.hasAttribute('data-dc-alt') ? p.alt : p.spec;
@@ -10785,6 +10835,7 @@ window.draftOpenConditioning = function(week, day, sess){
     if(a === 'complete'){
       var r = parseInt((document.getElementById('dc-rpe') || {}).value, 10) || 0;
       var finish = function(){
+        if(!dry) window.draftSessClockStop(week, day, sess.name);
         close();
         if(dry){ if(typeof window._blabExitAuditSession === 'function') window._blabExitAuditSession(); return; }
         if(engineName && r && typeof window.draftRecordRpe === 'function') window.draftRecordRpe(engineName, r);
@@ -11451,6 +11502,7 @@ window._phxOpenDiagnostic = async function(){
     // v4.9.264: is the screen actually being held awake? Jon reports standby interrupting
     // him; this is the only way to tell a refused lock from a held one on the device.
     ['screen wake lock', String(window._phxWakeLockState || 'not requested')],
+    ['keep-awake video', String(window._phxNoSleepState || 'not started')],
     ['last screen (restored on reload)', (function(){ try { return localStorage.getItem('phx_lastTab_v1') || '(none — will open on Today)'; } catch(_e){ return '(unreadable)'; } })()],
     ['navigator.onLine', String(!!navigator.onLine)],
     ['_phxLastProbeOk (just probed)', String(_phxLastProbeOk)],
@@ -15135,12 +15187,42 @@ requestWakeLock(); // persistent: hold screen wake lock for entire PWA session
 // end releases it and nothing asked again. On Nutrition and Peptides it is now asked for on
 // arrival and re-asked on every tap there (a tap is when iOS reliably grants it). Leaving
 // them does not release it: timers manage their own, and holding it longer is harmless.
-var _PHX_AWAKE_SCREENS = ['screen-nut2', 'screen-nutrition', 'screen-peptide'];
+var _PHX_AWAKE_SCREENS = ['screen-nut2', 'screen-nutrition', 'screen-peptide', 'screen-session'];
+// v4.9.458 — Jon 2 Dec 05:02, before a conditioning session: "there is nothing stopping the screen time out
+// can you ensure that is built in ... please always make this the case". The wake-lock request alone is not
+// enough on his phone (an installed iOS web app has refused or dropped it), so every training surface now
+// ALSO plays a tiny silent, muted, looping, invisible video — the long-standing way to keep an iOS screen on.
+// It starts on a tap (iOS lets a muted video play then) and stops when no training surface is open.
+var _PHX_NOSLEEP_SRC = 'data:video/mp4;base64,AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAAMpbW9vdgAAAGxtdmhkAAAAAAAAAAAAAAAAAAAD6AAAB9AAAQAAAQAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAlN0cmFrAAAAXHRraGQAAAADAAAAAAAAAAAAAAABAAAAAAAAB9AAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAABAAAAAQAAAAAAAkZWR0cwAAABxlbHN0AAAAAAAAAAEAAAfQAAAAAAABAAAAAAHLbWRpYQAAACBtZGhkAAAAAAAAAAAAAAAAAABAAAAAgABVxAAAAAAALWhkbHIAAAAAAAAAAHZpZGUAAAAAAAAAAAAAAABWaWRlb0hhbmRsZXIAAAABdm1pbmYAAAAUdm1oZAAAAAEAAAAAAAAAAAAAACRkaW5mAAAAHGRyZWYAAAAAAAAAAQAAAAx1cmwgAAAAAQAAATZzdGJsAAAAtnN0c2QAAAAAAAAAAQAAAKZhdmMxAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAABAAEABIAAAASAAAAAAAAAABFUxhdmM2MC4zMS4xMDIgbGlieDI2NAAAAAAAAAAAAAAAGP//AAAALGF2Y0MBQsAK/+EAFWdCwAraewEQAAADABAAAAMAIPEiagEABGjOPIAAAAAQcGFzcAAAAAEAAAABAAAAFGJ0cnQAAAAAAAAKZAAACmQAAAAYc3R0cwAAAAAAAAABAAAAAgAAQAAAAAAUc3RzcwAAAAAAAAABAAAAAQAAABxzdHNjAAAAAAAAAAEAAAABAAAAAgAAAAEAAAAcc3RzegAAAAAAAAAAAAAAAgAAApAAAAAJAAAAFHN0Y28AAAAAAAAAAQAAA1kAAABidWR0YQAAAFptZXRhAAAAAAAAACFoZGxyAAAAAAAAAABtZGlyYXBwbAAAAAAAAAAAAAAAAC1pbHN0AAAAJal0b28AAAAdZGF0YQAAAAEAAAAATGF2ZjYwLjE2LjEwMAAAAAhmcmVlAAACoW1kYXQAAAJ6BgX//3bcRem95tlIt5Ys2CDZI+7veDI2NCAtIGNvcmUgMTY0IHIzMTA4IDMxZTE5ZjkgLSBILjI2NC9NUEVHLTQgQVZDIGNvZGVjIC0gQ29weWxlZnQgMjAwMy0yMDIzIC0gaHR0cDovL3d3dy52aWRlb2xhbi5vcmcveDI2NC5odG1sIC0gb3B0aW9uczogY2FiYWM9MCByZWY9MSBkZWJsb2NrPTE6MDowIGFuYWx5c2U9MHgxOjB4MSBtZT1oZXggc3VibWU9MiBwc3k9MSBwc3lfcmQ9MS4wMDowLjAwIG1peGVkX3JlZj0wIG1lX3JhbmdlPTE2IGNocm9tYV9tZT0xIHRyZWxsaXM9MCA4eDhkY3Q9MCBjcW09MCBkZWFkem9uZT0yMSwxMSBmYXN0X3Bza2lwPTEgY2hyb21hX3FwX29mZnNldD0wIHRocmVhZHM9MSBsb29rYWhlYWRfdGhyZWFkcz0xIHNsaWNlZF90aHJlYWRzPTAgbnI9MCBkZWNpbWF0ZT0xIGludGVybGFjZWQ9MCBibHVyYXlfY29tcGF0PTAgc3RpdGNoYWJsZT0xIGNvbnN0cmFpbmVkX2ludHJhPTAgYmZyYW1lcz0wIHdlaWdodHA9MCBrZXlpbnQ9MjUwIGtleWludF9taW49MSBzY2VuZWN1dD00MCBpbnRyYV9yZWZyZXNoPTAgcmNfbG9va2FoZWFkPTEwIHJjPWNyZiBtYnRyZWU9MSBjcmY9MjMuMCBxY29tcD0wLjYwIHFwbWluPTAgcXBtYXg9NjkgcXBzdGVwPTQgaXBfcmF0aW89MS40MCBhcT0xOjEuMDAAgAAAAA5liIQGf///D0UAAU9/gAAAAAVBmiAY9Q==';
 function _phxOnAwakeScreen(){
-  try { var a = document.querySelector('.screen.active'); return !!(a && _PHX_AWAKE_SCREENS.indexOf(a.id) >= 0); } catch(_e){ return false; }
+  try {
+    if(document.getElementById('draft-cond') || document.getElementById('dg-run') || document.getElementById('count-in-overlay')) return true;
+    var ro = document.getElementById('rest-overlay'); if(ro && ro.classList.contains('active')) return true;
+    var a = document.querySelector('.screen.active'); return !!(a && _PHX_AWAKE_SCREENS.indexOf(a.id) >= 0);
+  } catch(_e){ return false; }
 }
+window._phxNoSleep = function(on){
+  try {
+    var v = document.getElementById('phx-nosleep');
+    if(!on){ if(v && !v.paused) v.pause(); window._phxNoSleepState = 'off'; return; }
+    if(!v){
+      v = document.createElement('video');
+      v.id = 'phx-nosleep';
+      v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', ''); v.setAttribute('muted', '');
+      v.muted = true; v.loop = true; v.preload = 'auto';
+      v.style.cssText = 'position:fixed;left:-10px;top:-10px;width:1px;height:1px;opacity:0.01;pointer-events:none;';
+      v.src = _PHX_NOSLEEP_SRC;
+      document.body.appendChild(v);
+    }
+    if(v.paused){
+      var pr = v.play();
+      if(pr && pr.then) pr.then(function(){ window._phxNoSleepState = 'playing'; }, function(e){ window._phxNoSleepState = 'refused: ' + (e && e.name || ''); });
+    }
+  } catch(e){ window._phxNoSleepState = 'error: ' + (e && e.message || ''); }
+};
 function _phxKeepAwakeHere(){
-  if(!_phxOnAwakeScreen()) return;
+  if(!_phxOnAwakeScreen()){ window._phxNoSleep(false); return; }
+  window._phxNoSleep(true);
   if(typeof wakeLock !== 'undefined' && wakeLock && !wakeLock.released) return;
   requestWakeLock();
 }

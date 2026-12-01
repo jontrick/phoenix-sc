@@ -385,7 +385,7 @@ hasNotCode("removeItem('phx_last_write_error');_phxOpenDiagnostic();",
 }
 
 
-has("var APP_VERSION='4.9.457'", 'version is 4.9.457');
+has("var APP_VERSION='4.9.458'", 'version is 4.9.458');
 
 // ── TRAINING — the conditioning screen reopens after iOS kills the app (v4.9.407) ─
 // Browser-proven: open Mon/Wed conditioning → hidden+pagehide → relaunch → #draft-cond back;
@@ -434,7 +434,8 @@ hasNotCode("setTimeout(_phxBootRestoreApply, 450);", 'BOOTWAIT: the fixed 450 ms
 // ── SHARED — screen stays on in Nutrition and Peptides (v4.9.420) ──────────
 // Browser (wake lock stubbed to count requests): arrive Nutrition → 1, released + tap → 2,
 // tap on Today → still 2, arrive Peptides → 3.
-hasCode("var _PHX_AWAKE_SCREENS = ['screen-nut2', 'screen-nutrition', 'screen-peptide'];", 'AWAKE: Nutrition and Peptides are the keep-awake screens');
+hasCode("var _PHX_AWAKE_SCREENS = ['screen-nut2', 'screen-nutrition', 'screen-peptide', 'screen-session'];", 'AWAKE: Nutrition, Peptides and the session screen are keep-awake screens');
+hasCode("window._phxNoSleep(true);", 'AWAKE: training surfaces also play the silent keep-awake video');
 hasCode("document.addEventListener('pointerdown', _phxKeepAwakeHere, true);", 'AWAKE: a tap there re-asks iOS for the wake lock');
 
 // ── SHARED — an update never reloads the app mid-session (v4.9.406) ─────────

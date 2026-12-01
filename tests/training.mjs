@@ -6217,8 +6217,9 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
     const st = app.window.blabGetState(); st.draftCalf = { fromWeek: 4, toWeek: 6 }; app.window.blabSaveState(st);
     const spec = (w, d, t) => app.blabGetSessionData(w, d).conditioning.find((p) => p.title === t).spec.guided;
     const b = app.window._draftLogUnits(spec(5, 1, '15/15 Intervals'));
-    assert.deepEqual([b.name, b.count, b.rest, b.steps.length, b.steps[0].machine], ['Block', 2, 180, 1, true]);
-    assert.ok(/12 × 15 s hard \/ 15 s easy/.test(b.steps[0].label), b.steps[0].label);
+    assert.deepEqual([b.name, b.count, b.rest, b.steps.length], ['Block', 2, 180, 13], '12 rounds to tick + the block calories');
+    assert.ok(b.steps.slice(0, 12).every((x, i) => x.tap && x.label === 'Round ' + (i + 1) && /15 s hard \/ 15 s easy/.test(x.sub)));
+    assert.ok(b.steps[12].machine && /Block calories/.test(b.steps[12].label), 'calories last, entered in the rest');
     const r = app.window._draftLogUnits(spec(5, 1, 'Repeated-Effort Bouts'));
     assert.deepEqual([r.name, r.count > 3, r.steps.length >= 3], ['Bout', true, true]);
     const a = app.window._draftLogUnits(spec(5, 3, 'Bike Accelerations'));

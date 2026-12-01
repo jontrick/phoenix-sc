@@ -3557,7 +3557,7 @@ var sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{
 });
 
 // ====== VERSION / CACHE BUST ======
-var APP_VERSION='4.9.456';
+var APP_VERSION='4.9.457';
 // v4.9.453 — Jon 1 Dec: "Need to fix the fact sonnet version retired". The model was hard-coded as
 // claude-sonnet-4-5 in 9 places (coach, core / WOD builders, peptide + nutrition helpers); it is now
 // one constant, so the next retirement is a one-line change. Calls go through the phoenix-coach
@@ -9946,9 +9946,12 @@ window._draftStepText = function(st){
 window._draftLogUnits = function(g){
   var per = (g.entry && g.entry.per) || 'round', st0 = (g.steps || [])[0] || {};
   if(per === 'block'){
-    return { name: 'Block', count: g.blocks || 1, rest: g.blockRest || 0, restLabel: g.blockRestLabel || 'Easy',
-      steps: [{ label: (g.rounds || 1) + ' \u00d7 ' + (st0.secs || 15) + ' s hard / ' + (g.restSec || 15) + ' s easy',
-                sub: (st0.sub || 'All out') + ' \u2014 calories for the whole block', machine: true }] };
+    // v4.9.457 — Jon 1 Dec: "I want each round listed to tick - then will fill cals at the end in the 3 min
+    // rest - which commences on the tick of last easy rep". Every round a tick, then the block's calories.
+    var rs = [];
+    for(var q = 1; q <= (g.rounds || 1); q++) rs.push({ label: 'Round ' + q, sub: (st0.secs || 15) + ' s hard / ' + (g.restSec || 15) + ' s easy', tap: true });
+    rs.push({ label: 'Block calories', sub: 'Enter during the ' + Math.round((g.blockRest || 180) / 60) + ' min rest', machine: true });
+    return { name: 'Block', count: g.blocks || 1, rest: g.blockRest || 0, restLabel: g.blockRestLabel || 'Easy', steps: rs };
   }
   var n = (g.rounds || 1) * (g.blocks || 1);
   if((g.steps || []).length > 1) return { name: 'Bout', count: n, rest: g.restSec || 0, restLabel: 'Easy spin', steps: g.steps };
@@ -9989,8 +9992,8 @@ window.draftRunLogBouts = function(spec, dryRun, onSaved){
   ov.innerHTML =
     '<div style="font-family:var(--font-d);font-size:10px;letter-spacing:3px;color:var(--gold);text-transform:uppercase;">' + _esc(spec.format || '') + '</div>' +
     '<div style="font-family:var(--font-d);font-size:18px;font-weight:900;text-transform:uppercase;margin-top:2px;">' + _esc(spec.name) + '</div>' +
-    '<div style="font-size:13px;color:#bbb;line-height:1.5;margin-top:6px;">' + (U.steps.length > 1 ? 'Each ' + _esc(U.name.toLowerCase()) + ' in order. Enter the machine numbers, tap Done on the rest.' : 'Run it on the machine. Enter the ' + (unit === 'm' ? 'metres' : 'calories') + ' after each ' + _esc(U.name.toLowerCase()) + '.') +
-      (U.rest ? ' The rest starts by itself when a ' + _esc(U.name.toLowerCase()) + ' is done.' : '') + '</div>' +
+    '<div style="font-size:13px;color:#bbb;line-height:1.5;margin-top:6px;">' + (U.name === 'Block' ? 'Tick each round as you finish it. The rest starts when you tick the last round \u2014 enter the block\u2019s calories during it.' : U.steps.length > 1 ? 'Each ' + _esc(U.name.toLowerCase()) + ' in order. Enter the machine numbers, tap Done on the rest.' : 'Run it on the machine. Enter the ' + (unit === 'm' ? 'metres' : 'calories') + ' after each ' + _esc(U.name.toLowerCase()) + '.') +
+      (U.rest && U.name !== 'Block' ? ' The rest starts by itself when a ' + _esc(U.name.toLowerCase()) + ' is done.' : '') + '</div>' +
     (tb ? '<div style="font-size:12px;font-weight:700;color:var(--gold);margin-top:8px;">To beat: ' + tb.last + ' ' + _esc(unit) + (tb.best != null && tb.best > tb.last ? ' \u00b7 best ' + tb.best : '') + '</div>' : '') +
     (ballStep ? '<div style="display:flex;align-items:center;gap:10px;margin-top:12px;padding:10px 12px;border:1px solid var(--gold);border-radius:var(--radius);">' +
       '<div style="flex:1;"><div style="font-size:14px;font-weight:700;">Med ball weight</div><div style="font-size:12px;color:#999;">' + (ballPrev ? 'Last used ' + ballPrev + ' kg' : 'Needed to save') + '</div></div>' +
@@ -10026,16 +10029,19 @@ window.draftRunLogBouts = function(spec, dryRun, onSaved){
     ov.querySelector('#dl-total').textContent = Math.round(tot * 10) / 10;
   };
   var keep = function(){ if(!dryRun) try { localStorage.setItem(dk, JSON.stringify({ date: today, v: state.v, t: state.t })); } catch(_s){} };
+  // The rest starts on the LAST ticked step of a unit (a bout's slams, a block's round 12). A unit with no
+  // ticks starts it when its machine number is committed. Once per unit either way.
+  var lastTick = -1; U.steps.forEach(function(st, k){ if(!window._draftStepIsMachine(st)) lastTick = k; });
+  var rested = {};
   Array.prototype.forEach.call(ov.querySelectorAll('[data-bs]'), function(el){ var k = el.getAttribute('data-bs'); if(state.v[k] != null) el.value = state.v[k]; });
   paint();
   ov.addEventListener('input', function(e){ var k = e.target.getAttribute && e.target.getAttribute('data-bs'); if(k == null) return; state.v[k] = e.target.value; keep(); paint(); });
   // A unit whose LAST step is a machine number starts its rest when that number is committed (keyboard
   // Done / tapping away) — once per unit, so a corrected number does not restart the clock.
-  var rested = {};
   ov.addEventListener('change', function(e){
     var k = e.target.getAttribute && e.target.getAttribute('data-bs'); if(k == null) return;
     var pr = k.split(':').map(Number);
-    if(pr[1] !== U.steps.length - 1 || !(parseFloat(e.target.value) > 0) || rested[pr[0]] || pr[0] >= n - 1 || !U.rest) return;
+    if(lastTick >= 0 || pr[1] !== U.steps.length - 1 || !(parseFloat(e.target.value) > 0) || rested[pr[0]] || pr[0] >= n - 1 || !U.rest) return;
     rested[pr[0]] = true;
     window._draftBoutRest(spec, g, pr[0] + 1);
   });
@@ -10046,7 +10052,7 @@ window.draftRunLogBouts = function(spec, dryRun, onSaved){
       // v4.9.455 — Jon 1 Dec: "When hit done on med ball slams the 85sec rest time starts auto with the
       // screen showing coming up set". Ticking the LAST step of a bout starts the rest, showing the next bout.
       var pr = k.split(':').map(Number);
-      if(state.t[k] && pr[1] === U.steps.length - 1 && pr[0] < n - 1 && U.rest) window._draftBoutRest(spec, g, pr[0] + 1);
+      if(state.t[k] && pr[1] === lastTick && pr[0] < n - 1 && U.rest && !rested[pr[0]]){ rested[pr[0]] = true; window._draftBoutRest(spec, g, pr[0] + 1); }
       return;
     }
     if(t.hasAttribute('data-brest')) window._draftBoutRest(spec, g, +t.getAttribute('data-brest') + 1);

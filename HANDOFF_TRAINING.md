@@ -678,3 +678,8 @@ end of block 1 → "Easy spin 3 min" 2:58 with the block entry.
   Rest starts by itself when a unit completes: last step ticked, or (machine last step) its number committed
   (`change`, once per unit). Rest screen = "<Unit> N coming up" + the unit's steps. Old one-box-per-row sheet unused
   (draftLogRows kept for its test). Test LOGUNITS. Browser-proven: 15/15 block 1 = 42 → 2:59 rest, Block 2 listed.
+- **v4.9.457 (1 Dec) — 15/15 blocks: every round a tick, calories in the rest.** Jon: "I want each round listed to
+  tick - then will fill cals at the end in the 3 min rest - which commences on the tick of last easy rep". A Block
+  unit = Round 1..12 (tap, "15 s hard / 15 s easy") + "Block calories" (machine). Rest trigger is now the LAST TICK
+  step of a unit (bout: slams; block: round 12), once per unit; units with no ticks still start on the machine
+  number. Browser-proven: 11 ticks no rest, 12th → 2:59 "Block 2 coming up", calories after → no second rest.

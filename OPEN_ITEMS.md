@@ -819,7 +819,9 @@ than the exercise (#2), one PB slot for every circuit (#3), and the same shape a
 
 - **v4.9.453 (1 Dec) — AI model: claude-sonnet-4-5 (retired) → one constant `PHX_AI_MODEL = 'claude-sonnet-5-5'`.**
   Jon: "Need to fix the fact sonnet version retired". 9 call sites (core/WOD builders, coach, peptide, nutrition
-  helpers) all POST to phoenix-coach.jon-d87.workers.dev with the model in the body. NOT VERIFIED end to end:
-  the sandbox cannot reach the worker (proxy 403), and the worker's source is not in this repo — ??? whether it
-  forwards the model as sent or pins its own. If AI features still fail after this, the worker is where to look
-  (Cloudflare dashboard → Workers → phoenix-coach). Harness AIMODEL forbids a model literal at a call site.
+  helpers) all POST to phoenix-coach.jon-d87.workers.dev with the model in the body. The worker (built in the
+  April "BUILDING LIVE MVP" chat; code re-read 1 Dec from past chats) is a PURE PASSTHROUGH: it forwards the request
+  body to api.anthropic.com/v1/messages unchanged and adds only the API key — so the app's model is the model used,
+  no worker change needed. Not verified end to end (sandbox cannot reach the worker: proxy 403) — Jon to try one AI
+  feature. Worker source is still not in this repo; the key is hard-coded in it, not a Cloudflare secret.
+  Harness AIMODEL forbids a model literal at a call site.

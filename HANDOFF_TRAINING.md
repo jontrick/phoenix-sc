@@ -694,3 +694,10 @@ end of block 1 → "Easy spin 3 min" 2:58 with the block entry.
   `phx_sclock_<w:d:date>`, timestamp so it survives locks / reopen), shown in the overlay header (#dc-clock) and
   the drill sheet (#dl-clock), stopped at Complete into `phx_sclock_hist[sessName]`; header shows "last mm:ss".
   Browser-proven (video playing, clocks ticking, history written, video paused on Today). NOT proven on iOS.
+- **v4.9.459 (2 Dec, after the session) — calories box starts the rest; next unit locked until it is filled.** Jon:
+  "easier just to go total cal over the block with a tick for first 8secs then put total cals for the 2 efforts to then
+  kick in the rest" and (15/15) "when ticked last rep (12) it went to the rest timer but there should be a lock so that
+  the total cals are completed ... first". Bout unit = every step a tick (bike sprints too, "8 s all out") + one
+  "Bike calories — total for the N sprints" box. Any unit ending in a calories box: the last tick only focuses the
+  box; committing the box starts the rest (once); unit r+1 is dimmed + untappable with "Enter <unit> r's calories
+  first" until it is filled. Supersedes 457's "rest on round 12". Browser-proven for bouts and 15/15.

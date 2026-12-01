@@ -3557,7 +3557,7 @@ var sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{
 });
 
 // ====== VERSION / CACHE BUST ======
-var APP_VERSION='4.9.458';
+var APP_VERSION='4.9.459';
 // v4.9.453 — Jon 1 Dec: "Need to fix the fact sonnet version retired". The model was hard-coded as
 // claude-sonnet-4-5 in 9 places (coach, core / WOD builders, peptide + nutrition helpers); it is now
 // one constant, so the next retirement is a one-line change. Calls go through the phoenix-coach
@@ -9950,11 +9950,21 @@ window._draftLogUnits = function(g){
     // rest - which commences on the tick of last easy rep". Every round a tick, then the block's calories.
     var rs = [];
     for(var q = 1; q <= (g.rounds || 1); q++) rs.push({ label: 'Round ' + q, sub: (st0.secs || 15) + ' s hard / ' + (g.restSec || 15) + ' s easy', tap: true });
-    rs.push({ label: 'Block calories', sub: 'Enter during the ' + Math.round((g.blockRest || 180) / 60) + ' min rest', machine: true });
+    rs.push({ label: 'Block calories', sub: 'Enter them to start the ' + Math.round((g.blockRest || 180) / 60) + ' min rest', machine: true });
     return { name: 'Block', count: g.blocks || 1, rest: g.blockRest || 0, restLabel: g.blockRestLabel || 'Easy', steps: rs };
   }
   var n = (g.rounds || 1) * (g.blocks || 1);
-  if((g.steps || []).length > 1) return { name: 'Bout', count: n, rest: g.restSec || 0, restLabel: 'Easy spin', steps: g.steps };
+  if((g.steps || []).length > 1){
+    // v4.9.459 — Jon 2 Dec, after doing it: "easier just to go total cal over the block with a tick for first
+    // 8secs then put total cals for the 2 efforts to then kick in the rest". Every step is a tick; one
+    // calories box at the end covers all the bike efforts, and entering it starts the rest.
+    var bs = g.steps.map(function(st){
+      return window._draftStepIsMachine(st) ? { label: st.label, sub: (st.secs ? st.secs + ' s ' : '') + String(st.sub || 'all out').toLowerCase(), tap: true } : st;
+    });
+    var nBike = g.steps.filter(function(st){ return window._draftStepIsMachine(st); }).length;
+    bs.push({ label: 'Bike calories', sub: nBike > 1 ? 'Total for the ' + nBike + ' sprints' : 'From the bike', machine: true });
+    return { name: 'Bout', count: n, rest: g.restSec || 0, restLabel: 'Easy spin', steps: bs };
+  }
   return { name: st0.label || 'Round', count: n, rest: g.restSec || 0, restLabel: 'Easy',
     steps: [Object.assign({}, st0, { machine: true, tap: false })] };
 };
@@ -10024,6 +10034,11 @@ window.draftRunLogBouts = function(spec, dryRun, onSaved){
         }
       });
       el.querySelector('[data-bout-cal]').textContent = c == null ? 0 : c;
+      var open = unitOpen(r);
+      el.style.opacity = open ? '1' : '0.35'; el.style.pointerEvents = open ? '' : 'none';
+      var lk = el.querySelector('[data-bout-lock]');
+      if(!open && !lk){ lk = document.createElement('div'); lk.setAttribute('data-bout-lock', '1'); lk.style.cssText = 'font-size:11px;color:var(--gold);margin-top:4px;'; lk.textContent = 'Enter ' + U.name.toLowerCase() + ' ' + r + '\u2019s calories first'; el.insertBefore(lk, el.children[1]); }
+      if(open && lk) lk.remove();
       el.querySelector('[data-bout-ok]').style.display = done ? 'inline' : 'none';
       el.style.borderColor = done ? '#2e5a36' : '#2a2a2a';
       tot += c || 0;
@@ -10034,6 +10049,14 @@ window.draftRunLogBouts = function(spec, dryRun, onSaved){
   // The rest starts on the LAST ticked step of a unit (a bout's slams, a block's round 12). A unit with no
   // ticks starts it when its machine number is committed. Once per unit either way.
   var lastTick = -1; U.steps.forEach(function(st, k){ if(!window._draftStepIsMachine(st)) lastTick = k; });
+  // v4.9.459 — Jon 2 Dec: "when ticked last rep (12) it went to the rest timer but there should be a lock so
+  // that the total cals are completed for the block first". When a unit ENDS in a calories box, that box
+  // starts the rest (ticking the last round just takes him to it), and the next unit stays locked until it
+  // is filled.
+  var endsInCal = window._draftStepIsMachine(U.steps[U.steps.length - 1]);
+  if(endsInCal) lastTick = -1;
+  var calKey = function(r){ return r + ':' + (U.steps.length - 1); };
+  var unitOpen = function(r){ return r === 0 || !endsInCal || (state.v[calKey(r - 1)] != null && state.v[calKey(r - 1)] !== '' && parseFloat(state.v[calKey(r - 1)]) > 0); };
   var rested = {};
   Array.prototype.forEach.call(ov.querySelectorAll('[data-bs]'), function(el){ var k = el.getAttribute('data-bs'); if(state.v[k] != null) el.value = state.v[k]; });
   paint();
@@ -10043,7 +10066,7 @@ window.draftRunLogBouts = function(spec, dryRun, onSaved){
   ov.addEventListener('change', function(e){
     var k = e.target.getAttribute && e.target.getAttribute('data-bs'); if(k == null) return;
     var pr = k.split(':').map(Number);
-    if(lastTick >= 0 || pr[1] !== U.steps.length - 1 || !(parseFloat(e.target.value) > 0) || rested[pr[0]] || pr[0] >= n - 1 || !U.rest) return;
+    if(!endsInCal || pr[1] !== U.steps.length - 1 || !(parseFloat(e.target.value) > 0) || rested[pr[0]] || pr[0] >= n - 1 || !U.rest) return;
     rested[pr[0]] = true;
     window._draftBoutRest(spec, g, pr[0] + 1);
   });
@@ -10055,6 +10078,11 @@ window.draftRunLogBouts = function(spec, dryRun, onSaved){
       // screen showing coming up set". Ticking the LAST step of a bout starts the rest, showing the next bout.
       var pr = k.split(':').map(Number);
       if(state.t[k] && pr[1] === lastTick && pr[0] < n - 1 && U.rest && !rested[pr[0]]){ rested[pr[0]] = true; window._draftBoutRest(spec, g, pr[0] + 1); }
+      // last tick before the calories box → straight to the box
+      if(state.t[k] && endsInCal && pr[1] === U.steps.length - 2){
+        var cb = ov.querySelector('[data-bs="' + calKey(pr[0]) + '"]');
+        if(cb){ try { cb.scrollIntoView({ block: 'center', behavior: 'smooth' }); cb.focus(); } catch(_f){} cb.style.borderColor = 'var(--gold)'; }
+      }
       return;
     }
     if(t.hasAttribute('data-brest')) window._draftBoutRest(spec, g, +t.getAttribute('data-brest') + 1);

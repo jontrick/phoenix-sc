@@ -6222,6 +6222,8 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
     assert.ok(b.steps[12].machine && /Block calories/.test(b.steps[12].label), 'calories last, entered in the rest');
     const r = app.window._draftLogUnits(spec(5, 1, 'Repeated-Effort Bouts'));
     assert.deepEqual([r.name, r.count > 3, r.steps.length >= 3], ['Bout', true, true]);
+    assert.ok(r.steps.slice(0, -1).every((x) => x.tap) && r.steps[r.steps.length - 1].machine && /Bike calories/.test(r.steps[r.steps.length - 1].label), 'every step a tick, one calories box last (Jon, 2 Dec)');
+    assert.ok(/8 s all out/.test(r.steps[0].sub), r.steps[0].sub);
     const a = app.window._draftLogUnits(spec(5, 3, 'Bike Accelerations'));
     assert.deepEqual([a.name, a.rest, a.steps[0].machine, a.steps[0].tap], ['Sprint', 90, true, false]);
     assert.equal(app.window._draftStepText(a.steps[0]), '6 s all out from near standstill');

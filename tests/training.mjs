@@ -6982,4 +6982,16 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
     const st2 = read(KEY); st2.draft.ramp1515 = { from: 1, start: 8 }; seed(KEY, st2);
     assert.ok(g15(4).spec.guided.rounds <= before.rounds, 'never above the level count');
   });
+  test('GRIPW: a wide-grip block keeps the speed bench but alternates close / medium; a custom injury can choose it (Jon, 6 Dec)', () => {
+    startDraft();
+    const sb = () => app.blabGetSessionData(4, 5).exercises.find((e) => /Speed Bench/.test(e.name));
+    assert.ok(sb().sets.some((x) => /Wide/.test(x.label)), 'wide is in the rotation by default');
+    const r = app.draftAddCustomInjury({ name: 'Pec test', blocks: ['grip_w'], weeks: 0 });
+    assert.ok(r.ok, r.problem);
+    const st = read(KEY); st.draftInjuries.forEach((x) => { x.fromWeek = 1; }); seed(KEY, st);
+    const a = sb();
+    assert.ok(a, 'the lift is kept, not swapped');
+    assert.ok(!a.sets.some((x) => /Wide/.test(x.label)) && a.sets.some((x) => /Close/.test(x.label)) && a.sets.some((x) => /Medium/.test(x.label)), a.sets.map((x) => x.label).join(','));
+    assert.ok(/no wide grip/.test(a.note), a.note);
+  });
 }

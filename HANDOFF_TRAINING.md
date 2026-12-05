@@ -708,3 +708,10 @@ end of block 1 → "Easy spin 3 min" 2:58 with the block entry.
   calendar week holding Mon 7 Dec = week 7. With his push-back that is the ONLY 15/15 left in this block
   (week 8 Monday is the Bronco retest), so in practice: Mon 7 Dec = 2 × 8. Sandbox-proven on his calendar shape.
   Archive `_draftRamp1202` after 7 Dec.
+- **v4.9.461 (6 Dec, before his session) — "Wide-grip pressing" (`grip_w`) restriction.** Jon: "change the speed
+  bench component to just narrow and regular grip today - wide grip aggravates the shoulder / pec ... can I get it
+  so can make this request in app and it works??" `grip_w` is a session-level pattern (like `run`): it keeps the
+  lift and relabels grip-rotation sets to the non-wide grips (Close / Medium alternating), note prefixed.
+  Pickable in Adjust Plan > + Custom injury ("Wide-grip pressing"); also added to the built-in Shoulder area.
+  `_draftGrip1206` (Jon only, once, ≤ 6 Dec) adds custom injury "Pec / shoulder (wide grip)" for 1 week =
+  calendar week 6 only (today). Sandbox-proven on his calendar shape. Archive after 6 Dec.

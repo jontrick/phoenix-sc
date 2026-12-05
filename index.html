@@ -3557,7 +3557,7 @@ var sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{
 });
 
 // ====== VERSION / CACHE BUST ======
-var APP_VERSION='4.9.460';
+var APP_VERSION='4.9.461';
 // v4.9.453 — Jon 1 Dec: "Need to fix the fact sonnet version retired". The model was hard-coded as
 // claude-sonnet-4-5 in 9 places (coach, core / WOD builders, peptide + nutrition helpers); it is now
 // one constant, so the next retirement is a one-line change. Calls go through the phoenix-coach
@@ -8288,7 +8288,10 @@ var _DRAFT_PATTERNS = [
   ['hang',     'Hanging',               /Hanging/i]
 ];
 // Not exercise names: whole-session effects.
-var _DRAFT_SESSION_PATTERNS = [['run', 'Running / sprinting']];
+// v4.9.461 — grip_w is not a name match: it strips the WIDE grip out of grip-rotation sets (speed bench) and
+// keeps the lift. Jon 6 Dec: "change the speed bench component to just narrow and regular grip today - wide
+// grip aggravates the shoulder / pec ... can I get it so can make this request in app and it works??"
+var _DRAFT_SESSION_PATTERNS = [['run', 'Running / sprinting'], ['grip_w', 'Wide-grip pressing']];
 window._draftPatternOf = function(name){
   // an alternative the engine put there is its own tag (a high-box squat is not a "squat" for a knee)
   for(var k in _DRAFT_ALTS) for(var j = 0; j < _DRAFT_ALTS[k].length; j++) if(_DRAFT_ALTS[k][j].name === name) return _DRAFT_ALTS[k][j].tag;
@@ -8333,7 +8336,7 @@ var DRAFT_INJURY_AREAS = [
   { id:'groin', name:'Hip / groin',     blocks:['run','jump','lunge','groin'] },
   { id:'back',  name:'Lower back',      blocks:['hinge','hinge_part','squat','olympic','sled','throw_o'] },
   { id:'pec',   name:'Pec / chest',     blocks:['press_h','push_bw','throw_c'] },
-  { id:'shoulder', name:'Shoulder',     blocks:['press_v','olympic','push_bw','throw_o','raise','hang'] },
+  { id:'shoulder', name:'Shoulder',     blocks:['press_v','olympic','push_bw','throw_o','raise','hang','grip_w'] },
   { id:'elbow', name:'Elbow / wrist',   blocks:['arms','push_bw','olympic','hang'] },
   { id:'ankle', name:'Ankle / foot',    blocks:['run','jump','sled','calf','lunge'] }
 ];
@@ -8385,6 +8388,14 @@ function _draftAltFor(pat, B){
 function _draftInjuryEx(ex, K, why){
   if(!ex || !ex.name) return ex;
   if(K.avoid[ex.name]) return null;
+  if(K.blocks.grip_w && Array.isArray(ex.sets) && ex.sets.some(function(x){ return x && /^Grip: Wide/i.test(x.label || ''); })){
+    var gr = [];
+    ex.sets.forEach(function(x){ var g = x && /^Grip: (.+)$/.exec(x.label || ''); if(g && !/wide/i.test(g[1]) && gr.indexOf(g[1]) < 0) gr.push(g[1]); });
+    if(!gr.length) gr = ['Close', 'Medium'];
+    var gi = 0;
+    ex = Object.assign({}, ex, { sets: ex.sets.map(function(x){ return /^Grip: /.test(x && x.label || '') ? Object.assign({}, x, { label: 'Grip: ' + gr[gi++ % gr.length] }) : x; }),
+      note: why + ': no wide grip \u2014 alternate ' + gr.join(' and ').toLowerCase() + '. ' + String(ex.note || '').replace(/rotate three grip widths/i, 'rotate the grips') });
+  }
   if(Array.isArray(ex.movements) && ex.movements.length){
     var changed = false;
     var mv = ex.movements.map(function(m){
@@ -8620,6 +8631,20 @@ window._draftRamp1202 = function(){
     s.draft.ramp1202 = true; s.draft.ramp1515 = { from: w, start: 8 }; window.blabSaveState(s);
     return true;
   } catch(_e){ if(typeof _phxRecordWriteError === 'function') _phxRecordWriteError('draft.ramp1202', _e, {}); return false; }
+};
+// v4.9.461 — Jon only, once, today (6 Dec): a custom injury doing just that, for this calendar week. He
+// can extend it, end it, or make his own the same way: Programme > Adjust Plan > + Custom injury.
+window._draftGrip1206 = function(){
+  try {
+    var uid = currentSession && currentSession.user && currentSession.user.id;
+    if(uid !== 'df7fc046-0dd6-4416-b0ce-44b55fa2fb8e') return false;
+    var s = window.blabGetState(); if(!s || s.programme !== 'draft' || !s.draft || s.draft.grip1206) return false;
+    if(_phxLocalISO() > '2026-12-06') return false;
+    s.draft.grip1206 = true; window.blabSaveState(s);
+    var r = window.draftAddCustomInjury({ name: 'Pec / shoulder (wide grip)', blocks: ['grip_w'], weeks: 1 });
+    if(typeof renderTodayScreen === 'function') try { renderTodayScreen(); } catch(_r){}
+    return !!(r && r.ok);
+  } catch(_e){ if(typeof _phxRecordWriteError === 'function') _phxRecordWriteError('draft.grip1206', _e, {}); return false; }
 };
 // The Adjust Plan sheet, from the Programme calendar. Each control does one thing in the app, so a
 // change to the plan never needs a developer: move a session (tap / drag), push testing back, end a
@@ -9496,7 +9521,7 @@ window.draftReconcileCustoms = function(){
   var tries = 0;
   function tick(){
     tries++;
-    try { if(typeof currentSession !== 'undefined' && currentSession && currentSession.user && window.blabGetState && window.blabGetState()){ window.draftReconcileCustoms(); window._draftRepairSat7(); window._draftReschedule1109(); window._draftRepairWed11(); window._draftSeedNote1112(); window._draftReschedule1115(); window._draftCalf1118(); window._draftCarry1119(); window._draftPush1124(); window._draftRamp1202(); return; } } catch(_e){}
+    try { if(typeof currentSession !== 'undefined' && currentSession && currentSession.user && window.blabGetState && window.blabGetState()){ window.draftReconcileCustoms(); window._draftRepairSat7(); window._draftReschedule1109(); window._draftRepairWed11(); window._draftSeedNote1112(); window._draftReschedule1115(); window._draftCalf1118(); window._draftCarry1119(); window._draftPush1124(); window._draftRamp1202(); window._draftGrip1206(); return; } } catch(_e){}
     if(tries < 40 && typeof setTimeout === 'function') setTimeout(tick, 3000);
   }
   if(typeof setTimeout === 'function') setTimeout(tick, 5000);

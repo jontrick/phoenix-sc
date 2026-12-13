@@ -833,3 +833,7 @@ than the exercise (#2), one PB slot for every circuit (#3), and the same shape a
   The real ask is free text ("no wide grip today") → AI maps it to those same controls, shows the change, he
   confirms. Needs: a closed action list the AI may call, a preview, undo. Commercially important. Owner:
   Training. Date: ??? — awaiting Jon's go.
+- **Training — Block 2 from Sat 3 Jan (13 Dec).** Jon: "will need to set up again from the 3rd jan". Before
+  `draftStart` is run for block 2: it REPLACES `cal.sessions` with the new schedule — block 1's completed calendar
+  entries would go (scores and records survive). Keep them, or archive them, first. Also carry over: the 15/15
+  starting point (ramp), injury modes, the "ask the app" plan-change feature (6 Dec item). Owner: Training. Date: ???

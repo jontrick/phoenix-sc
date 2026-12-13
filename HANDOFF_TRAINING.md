@@ -715,3 +715,25 @@ end of block 1 → "Easy spin 3 min" 2:58 with the block entry.
   Pickable in Adjust Plan > + Custom injury ("Wide-grip pressing"); also added to the built-in Shoulder area.
   `_draftGrip1206` (Jon only, once, ≤ 6 Dec) adds custom injury "Pec / shoulder (wide grip)" for 1 week =
   calendar week 6 only (today). Sandbox-proven on his calendar shape. Archive after 6 Dec.
+- **v4.9.462 (13 Dec) — last week of the block, retests dropped, Christmas optional days, WOD rules.** Jon: "carry
+  session tomorrow maybe with something small added for core ... Tuesday upper max, Wednesday another wod/core,
+  Thursday lower max, Friday upper speed then fly Saturday ... set up again from the 3rd jan but have maybe 3-5
+  optional lift days ... between Xmas and new year". He chose: Atlas; retests DROPPED; full gym at Christmas; all
+  four conditioning rules on the WODs.
+  - `s.draft.noTests`: `_draftContentWeek` maps every calendar week ≥ 5 to Week 5, Saturday → Week 4's Speed Upper.
+    `s.draft.dropped = ['w:d', ...]`: `draftGetSessionData` → null, so dropped slots stay out of `_blabCalQueue`.
+  - Calendar entries may carry `optional:true` + `eyebrow` (blabCalEntryView: sub "Optional — do it if you can").
+    Past optional entries simply drop off Today (blabCalUpcoming filters date ≥ today).
+  - `_draftWeek1214` (Jon only, once, ≤ 14 Dec): every unfinished Draft session from 14 Dec removed; W8 D2 Tue 15,
+    W8 D4 Thu 17, W8 D5 Fri 18; optional W9 D2 Sat 26, W10 D4 Mon 28, W10 D5 Tue 29, W10 D6 Thu 31; customs Mon 14
+    Atlas + C1 Core Mini, Wed 16 Ragnar + C1 Core Mini. Sandbox-proven on his calendar shape (start 26 Oct, pushed
+    2). Archive after 31 Dec.
+  - New library core `core-mini` "C1 — Core Mini (10 min)": cable crunch, reverse crunch, dead bug (no planks,
+    hanging or overhead, for the pec / shoulder).
+  - WOD rules: `#phx-lib-run` is a keep-awake surface; every library session has a SESSION clock (key 'lib' +
+    id, stopped + filed on `_phxSaveScore`); AMRAP movements are ticks in order (last tick = +1 round, partial reps
+    follow); machine interval WODs (`_phxMachineIntervalSpec`: Tartarus, Legionnaire ROW) open the drill sheet —
+    one monitor box per rep, unit 'time' accepts 1:38 / 1.38 / 138, score = average, rest starts on entry, next rep
+    locked. Chippers already ticked each movement in order; core / for-load already rest automatically.
+    Browser-proven: Tartarus (138 → 1:38, rest 3:00 "Rep 2 coming up", rep 2 unlocked), Ragnar (2 ticks = 15
+    partial; 4 ticks = 1 round), Atlas (3 steps + session clock).

@@ -6994,4 +6994,23 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
     assert.ok(!a.sets.some((x) => /Wide/.test(x.label)) && a.sets.some((x) => /Close/.test(x.label)) && a.sets.some((x) => /Medium/.test(x.label)), a.sets.map((x) => x.label).join(','));
     assert.ok(/no wide grip/.test(a.note), a.note);
   });
+  test('NOTESTS: with retests dropped every week from 5 is a Week 5 training week, Saturday = Speed Upper (Jon, 13 Dec)', () => {
+    startDraft();
+    const st = read(KEY); st.draft.noTests = true; st.draft.dropped = ['6:1']; seed(KEY, st);
+    assert.equal(app.draftDayLabel(6, 5), 'Speed Upper');
+    assert.equal(app.draftDayLabel(9, 2), 'Upper \u2014 Max Effort');
+    assert.ok(!/Retest|Bronco/.test(app.blabGetSessionData(6, 1) ? app.blabGetSessionData(6, 1).name : ''), 'dropped slot or no retest');
+    assert.equal(app.blabGetSessionData(6, 1), null, 'a dropped slot has no session (stays out of the queue)');
+    assert.ok(app.blabGetSessionData(9, 4), 'a later week still builds');
+    const v = app.blabCalEntryView({ blabWeek: 9, blabDay: 2, scheduledDate: '2026-12-26', status: 'pending', optional: true, eyebrow: 'CHRISTMAS \u00b7 OPTIONAL' });
+    assert.deepEqual([v.eyebrow, /Optional/.test(v.sub)], ['CHRISTMAS \u00b7 OPTIONAL', true]);
+  });
+  test('WODRULES: a machine interval WOD opens the drill sheet (monitor time per rep, avg split); others do not (Jon, 13 Dec)', () => {
+    const t = app._phxMachineIntervalSpec(app.phxSessionById('titan-tartarus'));
+    assert.ok(t && t.guided.logOnly && t.guided.rounds === 6 && t.guided.entry.unit === 'time' && t.guided.restSec === 180, JSON.stringify(t && t.guided));
+    assert.ok(app._phxMachineIntervalSpec(app.phxSessionById('wod-leg-row')), 'the 100 m row too');
+    assert.equal(app._phxMachineIntervalSpec(app.phxSessionById('wod-leg-run')), null, 'a run keeps the phone timer');
+    assert.equal(app._phxMachineIntervalSpec(app.phxSessionById('titan-atlas')), null);
+    assert.ok(app.phxSessionById('core-mini'), 'C1 Core Mini is in the library');
+  });
 }

@@ -3557,7 +3557,7 @@ var sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{
 });
 
 // ====== VERSION / CACHE BUST ======
-var APP_VERSION='4.9.461';
+var APP_VERSION='4.9.462';
 // v4.9.453 — Jon 1 Dec: "Need to fix the fact sonnet version retired". The model was hard-coded as
 // claude-sonnet-4-5 in 9 places (coach, core / WOD builders, peptide + nutrition helpers); it is now
 // one constant, so the next retirement is a one-line change. Calls go through the phoenix-coach
@@ -8520,6 +8520,7 @@ window._draftCalfSwap = function(o){
 window.draftGetSessionData = function(week, day, s){
   s = s || window.blabGetState();
   if(!s) return null;
+  if(s.draft && Array.isArray(s.draft.dropped) && s.draft.dropped.indexOf(week + ':' + day) >= 0) return null;   // v4.9.462
   var calf = window._draftCalfOn(s, (day === 'field') ? 2 : week);
   var _cw = (day === 'field') ? { w: week, d: day } : window._draftContentWeek(week, day, s);
   var o = window._draftGetSessionRaw(_cw.w, _cw.d, s, calf, week);
@@ -8537,6 +8538,9 @@ window.draftGetSessionData = function(week, day, s){
 window._draftContentWeek = function(week, day, s){
   week = parseInt(week, 10); day = parseInt(day, 10);
   if(s === undefined){ try { s = window.blabGetState(); } catch(_e){ s = null; } }
+  // v4.9.462 — TESTING DROPPED. Jon 13 Dec chose "Drop them" for the retests: s.draft.noTests = true. Every
+  // calendar week from 5 on is a Week 5 training week, and its Saturday is Week 4's Speed Upper. No retests.
+  if(s && s.draft && s.draft.noTests && week >= 5) return (day === 5) ? { w: 4, d: 5 } : { w: 5, d: day };
   var ex = s && s.draft && s.draft.extend, N = ex ? (parseInt(ex.weeks, 10) || 0) : 0, A = ex ? (parseInt(ex.after, 10) || 5) : 5;
   if(!(N > 0) || !(week >= A)) return { w: week, d: day };
   if(week <= A + N){
@@ -8645,6 +8649,50 @@ window._draftGrip1206 = function(){
     if(typeof renderTodayScreen === 'function') try { renderTodayScreen(); } catch(_r){}
     return !!(r && r.ok);
   } catch(_e){ if(typeof _phxRecordWriteError === 'function') _phxRecordWriteError('draft.grip1206', _e, {}); return false; }
+};
+// v4.9.462 — Jon only, once (13 Dec, flies Sat 19, new block from 3 Jan). His words: "carry session
+// tomorrow maybe with something small added for core ... the Tuesday upper max, Wednesday another wod/core,
+// Thursday lower max, Friday upper speed then fly Saturday ... maybe 3-5 optional lift days that can do
+// between Xmas and new year". He chose: Atlas, retests DROPPED, full gym over Christmas.
+// Every unfinished Draft session from Mon 14 Dec on is replaced by exactly that plan.
+window._draftWeek1214 = function(){
+  try {
+    var uid = currentSession && currentSession.user && currentSession.user.id;
+    if(uid !== 'df7fc046-0dd6-4416-b0ce-44b55fa2fb8e') return false;
+    var s = window.blabGetState(); if(!s || s.programme !== 'draft' || !s.draft || s.draft.week1214) return false;
+    if(_phxLocalISO() > '2026-12-14') return false;
+    var cal = window.blabCalGet(); if(!cal || !Array.isArray(cal.sessions)) return false;
+    var FROM = '2026-12-14', wk = 0;
+    cal.sessions.forEach(function(e){ if(e && e.blabWeek && e.scheduledDate >= FROM && e.scheduledDate <= '2026-12-20' && !wk) wk = e.blabWeek; });
+    if(!wk) wk = 8;
+    var used = {}; cal.sessions.forEach(function(e){ if(e && e.status === 'completed') used[e.blabWeek + ':' + e.blabDay] = true; });
+    var dropped = [];
+    cal.sessions = cal.sessions.filter(function(e){
+      var keep = !e || e.custom || e.status === 'completed' || !(e.scheduledDate >= FROM);
+      if(!keep) dropped.push(e.blabWeek + ':' + e.blabDay);
+      return keep;
+    });
+    var add = function(w, d, date, extra){ if(used[w + ':' + d]) return; cal.sessions.push(Object.assign({ blabWeek: w, blabDay: d, scheduledDate: date, status: 'pending' }, extra || {})); };
+    add(wk, 2, '2026-12-15'); add(wk, 4, '2026-12-17'); add(wk, 5, '2026-12-18');
+    var X = { optional: true, eyebrow: 'CHRISTMAS \u00b7 OPTIONAL' };
+    add(wk + 1, 2, '2026-12-26', X); add(wk + 2, 4, '2026-12-28', X); add(wk + 2, 5, '2026-12-29', X); add(wk + 2, 6, '2026-12-31', X);
+    cal.customs = (cal.customs || []).filter(function(c){ return !c || !c.draft || c.status === 'completed' || !(c.scheduledDate >= FROM); });
+    [['2026-12-14', 'WOD', 'titan-atlas', 'Atlas'], ['2026-12-14', 'CORE', 'core-mini', 'C1 \u2014 Core Mini (10 min)'],
+     ['2026-12-16', 'WOD', 'wod-ragnar', 'Ragnar'], ['2026-12-16', 'CORE', 'core-mini', 'C1 \u2014 Core Mini (10 min)']].forEach(function(c){
+      var id = 'jon1214-' + c[0] + '-' + c[2];
+      if(!cal.customs.some(function(x){ return x && x.id === id; })) cal.customs.push({ id: id, cat: c[1], libId: c[2], label: c[3], scheduledDate: c[0], status: 'pending' });
+    });
+    s.draft.week1214 = true; s.draft.noTests = true;
+    // the plan's own slots it does not use stay out of the "to schedule" queue (draftGetSessionData -> null)
+    s.draft.dropped = dropped.filter(function(k){ return !cal.sessions.some(function(e){ return e && !e.custom && (e.blabWeek + ':' + e.blabDay) === k; }); });
+    if(!Array.isArray(s.draft.changes)) s.draft.changes = [];
+    s.draft.changes.push({ date: _phxLocalISO(), text: 'Retests dropped; last week set (Atlas, Upper Max, Ragnar, Lower Max, Speed Upper); 4 optional Christmas lift days' });
+    window.blabSaveState(s);
+    window.blabCalSave(cal);
+    if(typeof window._blabCalRender === 'function') try { window._blabCalRender(); } catch(_c){}
+    if(typeof renderTodayScreen === 'function') try { renderTodayScreen(); } catch(_r){}
+    return true;
+  } catch(_e){ if(typeof _phxRecordWriteError === 'function') _phxRecordWriteError('draft.week1214', _e, {}); return false; }
 };
 // The Adjust Plan sheet, from the Programme calendar. Each control does one thing in the app, so a
 // change to the plan never needs a developer: move a session (tap / drag), push testing back, end a
@@ -9521,7 +9569,7 @@ window.draftReconcileCustoms = function(){
   var tries = 0;
   function tick(){
     tries++;
-    try { if(typeof currentSession !== 'undefined' && currentSession && currentSession.user && window.blabGetState && window.blabGetState()){ window.draftReconcileCustoms(); window._draftRepairSat7(); window._draftReschedule1109(); window._draftRepairWed11(); window._draftSeedNote1112(); window._draftReschedule1115(); window._draftCalf1118(); window._draftCarry1119(); window._draftPush1124(); window._draftRamp1202(); window._draftGrip1206(); return; } } catch(_e){}
+    try { if(typeof currentSession !== 'undefined' && currentSession && currentSession.user && window.blabGetState && window.blabGetState()){ window.draftReconcileCustoms(); window._draftRepairSat7(); window._draftReschedule1109(); window._draftRepairWed11(); window._draftSeedNote1112(); window._draftReschedule1115(); window._draftCalf1118(); window._draftCarry1119(); window._draftPush1124(); window._draftRamp1202(); window._draftGrip1206(); window._draftWeek1214(); return; } } catch(_e){}
     if(tries < 40 && typeof setTimeout === 'function') setTimeout(tick, 3000);
   }
   if(typeof setTimeout === 'function') setTimeout(tick, 5000);
@@ -10018,7 +10066,19 @@ window._draftLogUnits = function(g){
 };
 window.draftRunLogBouts = function(spec, dryRun, onSaved){
   var g = spec.guided, U = window._draftLogUnits(g), n = U.count, unit = (g.entry && g.entry.unit) || 'cal';
-  var tb = (!dryRun && typeof window.draftToBeat === 'function') ? window.draftToBeat(spec.id) : null;
+  // v4.9.462 — unit 'time': a machine's own clock for a fixed distance (the 500 m row in Tartarus). He types
+  // what the monitor shows — 1:38, 1.38 or 138 all mean 1 min 38 s — and the score is the average.
+  var isT = unit === 'time', unitLbl = isT ? '' : unit, avgMode = isT || spec.scoreType === 'avg_split', nDone = 0;
+  var num = function(v){
+    if(v == null || v === '') return NaN;
+    if(!isT) return parseFloat(v);
+    var x = String(v).trim(), m = /^(\d+)[:.](\d{1,2})$/.exec(x);
+    if(m) return (+m[1]) * 60 + (+m[2]);
+    if(/^\d{3,4}$/.test(x)) return Math.floor(+x / 100) * 60 + (+x % 100);
+    return parseFloat(x);
+  };
+  var show = function(v){ return (isT && v != null && !isNaN(v)) ? phxFmtTime(v) : v; };
+  var tb = (!dryRun && typeof window.draftToBeat === 'function') ? window.draftToBeat(spec.id, isT) : null;
   // v4.9.455 — Jon 1 Dec: "need a weight for med ball - this always needed - start with what recommended
   // from lifts". Prefilled from this drill's last ball, else the Ball Slams weight from his lift finishers.
   var ballStep = U.steps.some(function(st){ return /ball|slam/i.test(st.label || ''); });
@@ -10034,13 +10094,13 @@ window.draftRunLogBouts = function(spec, dryRun, onSaved){
     var pv = tb && tb.per[r] != null ? tb.per[r] : null;
     return '<div data-bout="' + r + '" style="border:1px solid #2a2a2a;border-radius:var(--radius);padding:10px 12px;margin-top:10px;">' +
       '<div style="display:flex;align-items:baseline;gap:8px;"><div style="flex:1;font-family:var(--font-d);font-size:15px;font-weight:900;text-transform:uppercase;">' + _esc(U.name) + ' ' + (r + 1) + '<span data-bout-ok style="color:#7fd18b;margin-left:8px;display:none;">&#10003;</span></div>' +
-      '<div style="font-size:12px;color:#bbb;"><span data-bout-cal>0</span> ' + _esc(unit) + (pv != null ? ' <span style="color:var(--gold);">&middot; last ' + pv + '</span>' : '') + '</div></div>' +
+      '<div style="font-size:12px;color:#bbb;"><span data-bout-cal>0</span> ' + _esc(unitLbl) + (pv != null ? ' <span style="color:var(--gold);">&middot; last ' + show(pv) + '</span>' : '') + '</div></div>' +
       U.steps.map(function(st, k){
         var m = window._draftStepIsMachine(st);
         return '<div style="display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid #1d1d1d;">' +
           '<div style="width:18px;font-family:var(--font-d);font-size:12px;color:#777;">' + (k + 1) + '</div>' +
           '<div style="flex:1;min-width:0;"><div style="font-size:14px;font-weight:700;">' + _esc(st.label) + '</div><div style="font-size:12px;color:#999;">' + _esc(window._draftStepText(st)) + '</div></div>' +
-          (m ? '<input data-bs="' + r + ':' + k + '" type="number" inputmode="decimal" step="any" placeholder="' + _esc(unit) + '" style="width:84px;padding:10px;text-align:center;font-family:var(--font-d);font-size:18px;font-weight:900;background:#111;border:1px solid #444;border-radius:var(--radius);color:#fff;">'
+          (m ? '<input data-bs="' + r + ':' + k + '" ' + (isT ? 'type="text" inputmode="decimal" autocomplete="off" placeholder="m:ss"' : 'type="number" inputmode="decimal" step="any" placeholder="' + _esc(unit) + '"') + ' style="width:84px;padding:10px;text-align:center;font-family:var(--font-d);font-size:18px;font-weight:900;background:#111;border:1px solid #444;border-radius:var(--radius);color:#fff;">'
              : '<button data-bt="' + r + ':' + k + '" style="width:84px;padding:10px 0;background:none;border:1px solid #444;color:#bbb;font-size:13px;' + B + '">Done</button>') +
         '</div>';
       }).join('') +
@@ -10051,9 +10111,9 @@ window.draftRunLogBouts = function(spec, dryRun, onSaved){
     '<div style="font-family:var(--font-d);font-size:10px;letter-spacing:3px;color:var(--gold);text-transform:uppercase;">' + _esc(spec.format || '') + '</div>' +
     '<div style="display:flex;align-items:baseline;gap:10px;margin-top:2px;"><div style="flex:1;font-family:var(--font-d);font-size:18px;font-weight:900;text-transform:uppercase;">' + _esc(spec.name) + '</div>' +
       '<div style="text-align:right;"><div id="dl-clock" style="font-family:var(--font-d);font-size:20px;font-weight:900;color:var(--gold);">' + (window._draftOpenWD ? window.draftSessClockText(window._draftOpenWD[0], window._draftOpenWD[1]) : '') + '</div><div style="font-size:9px;letter-spacing:2px;color:#777;text-transform:uppercase;">Session</div></div></div>' +
-    '<div style="font-size:13px;color:#bbb;line-height:1.5;margin-top:6px;">' + (U.name === 'Block' ? 'Tick each round as you finish it. The rest starts when you tick the last round \u2014 enter the block\u2019s calories during it.' : U.steps.length > 1 ? 'Each ' + _esc(U.name.toLowerCase()) + ' in order. Enter the machine numbers, tap Done on the rest.' : 'Run it on the machine. Enter the ' + (unit === 'm' ? 'metres' : 'calories') + ' after each ' + _esc(U.name.toLowerCase()) + '.') +
+    '<div style="font-size:13px;color:#bbb;line-height:1.5;margin-top:6px;">' + (U.name === 'Block' ? 'Tick each round as you finish it. The rest starts when you tick the last round \u2014 enter the block\u2019s calories during it.' : U.steps.length > 1 ? 'Each ' + _esc(U.name.toLowerCase()) + ' in order. Enter the machine numbers, tap Done on the rest.' : 'Run it on the machine. Enter the ' + (unit === 'm' ? 'metres' : isT ? 'time on the monitor' : 'calories') + ' after each ' + _esc(U.name.toLowerCase()) + '.') +
       (U.rest && U.name !== 'Block' ? ' The rest starts by itself when a ' + _esc(U.name.toLowerCase()) + ' is done.' : '') + '</div>' +
-    (tb ? '<div style="font-size:12px;font-weight:700;color:var(--gold);margin-top:8px;">To beat: ' + tb.last + ' ' + _esc(unit) + (tb.best != null && tb.best > tb.last ? ' \u00b7 best ' + tb.best : '') + '</div>' : '') +
+    (tb ? '<div style="font-size:12px;font-weight:700;color:var(--gold);margin-top:8px;">To beat: ' + show(tb.last) + ' ' + _esc(unitLbl) + (tb.best != null && (isT ? tb.best < tb.last : tb.best > tb.last) ? ' \u00b7 best ' + show(tb.best) : '') + '</div>' : '') +
     (ballStep ? '<div style="display:flex;align-items:center;gap:10px;margin-top:12px;padding:10px 12px;border:1px solid var(--gold);border-radius:var(--radius);">' +
       '<div style="flex:1;"><div style="font-size:14px;font-weight:700;">Med ball weight</div><div style="font-size:12px;color:#999;">' + (ballPrev ? 'Last used ' + ballPrev + ' kg' : 'Needed to save') + '</div></div>' +
       '<input id="dl-ball" type="number" inputmode="decimal" step="any" placeholder="kg" value="' + (ballPrev || '') + '" style="width:84px;padding:10px;text-align:center;font-family:var(--font-d);font-size:18px;font-weight:900;background:#111;border:1px solid #444;border-radius:var(--radius);color:#fff;"></div>' : '') +
@@ -10067,9 +10127,9 @@ window.draftRunLogBouts = function(spec, dryRun, onSaved){
   var dk = 'phx_dlb_' + spec.id, today = _phxLocalISO();
   var state = { v: {}, t: {} };
   try { var kept = JSON.parse(localStorage.getItem(dk) || 'null'); if(kept && kept.date === today && !dryRun){ state.v = kept.v || {}; state.t = kept.t || {}; } } catch(_k){}
-  var boutCal = function(r){ var t = 0, any = false; U.steps.forEach(function(st, k){ var v = parseFloat(state.v[r + ':' + k]); if(!isNaN(v)){ t += v; any = true; } }); return any ? Math.round(t * 10) / 10 : null; };
+  var boutCal = function(r){ var t = 0, any = false; U.steps.forEach(function(st, k){ var v = num(state.v[r + ':' + k]); if(!isNaN(v)){ t += v; any = true; } }); return any ? Math.round(t * 10) / 10 : null; };
   var paint = function(){
-    var tot = 0;
+    var tot = 0; nDone = 0;
     Array.prototype.forEach.call(ov.querySelectorAll('[data-bout]'), function(el){
       var r = +el.getAttribute('data-bout'), c = boutCal(r), done = true;
       U.steps.forEach(function(st, k){
@@ -10081,17 +10141,17 @@ window.draftRunLogBouts = function(spec, dryRun, onSaved){
           if(b){ b.style.background = state.t[key] ? '#7fd18b' : 'none'; b.style.color = state.t[key] ? '#000' : '#bbb'; b.style.borderColor = state.t[key] ? '#7fd18b' : '#444'; b.innerHTML = state.t[key] ? '&#10003;' : 'Done'; }
         }
       });
-      el.querySelector('[data-bout-cal]').textContent = c == null ? 0 : c;
+      el.querySelector('[data-bout-cal]').textContent = c == null ? (isT ? '\u2013' : 0) : show(c);
       var open = unitOpen(r);
       el.style.opacity = open ? '1' : '0.35'; el.style.pointerEvents = open ? '' : 'none';
       var lk = el.querySelector('[data-bout-lock]');
-      if(!open && !lk){ lk = document.createElement('div'); lk.setAttribute('data-bout-lock', '1'); lk.style.cssText = 'font-size:11px;color:var(--gold);margin-top:4px;'; lk.textContent = 'Enter ' + U.name.toLowerCase() + ' ' + r + '\u2019s calories first'; el.insertBefore(lk, el.children[1]); }
+      if(!open && !lk){ lk = document.createElement('div'); lk.setAttribute('data-bout-lock', '1'); lk.style.cssText = 'font-size:11px;color:var(--gold);margin-top:4px;'; lk.textContent = 'Enter ' + U.name.toLowerCase() + ' ' + r + '\u2019s ' + (unit === 'cal' ? 'calories' : isT ? 'time' : 'number') + ' first'; el.insertBefore(lk, el.children[1]); }
       if(open && lk) lk.remove();
       el.querySelector('[data-bout-ok]').style.display = done ? 'inline' : 'none';
       el.style.borderColor = done ? '#2e5a36' : '#2a2a2a';
-      tot += c || 0;
+      tot += c || 0; if(c != null) nDone++;
     });
-    ov.querySelector('#dl-total').textContent = Math.round(tot * 10) / 10;
+    ov.querySelector('#dl-total').textContent = avgMode ? (nDone ? show(Math.round(tot / nDone)) : '\u2013') : Math.round(tot * 10) / 10;
   };
   var keep = function(){ if(!dryRun) try { localStorage.setItem(dk, JSON.stringify({ date: today, v: state.v, t: state.t })); } catch(_s){} };
   // The rest starts on the LAST ticked step of a unit (a bout's slams, a block's round 12). A unit with no
@@ -10104,7 +10164,7 @@ window.draftRunLogBouts = function(spec, dryRun, onSaved){
   var endsInCal = window._draftStepIsMachine(U.steps[U.steps.length - 1]);
   if(endsInCal) lastTick = -1;
   var calKey = function(r){ return r + ':' + (U.steps.length - 1); };
-  var unitOpen = function(r){ return r === 0 || !endsInCal || (state.v[calKey(r - 1)] != null && state.v[calKey(r - 1)] !== '' && parseFloat(state.v[calKey(r - 1)]) > 0); };
+  var unitOpen = function(r){ return r === 0 || !endsInCal || (state.v[calKey(r - 1)] != null && state.v[calKey(r - 1)] !== '' && num(state.v[calKey(r - 1)]) > 0); };
   var rested = {};
   Array.prototype.forEach.call(ov.querySelectorAll('[data-bs]'), function(el){ var k = el.getAttribute('data-bs'); if(state.v[k] != null) el.value = state.v[k]; });
   paint();
@@ -10114,7 +10174,7 @@ window.draftRunLogBouts = function(spec, dryRun, onSaved){
   ov.addEventListener('change', function(e){
     var k = e.target.getAttribute && e.target.getAttribute('data-bs'); if(k == null) return;
     var pr = k.split(':').map(Number);
-    if(!endsInCal || pr[1] !== U.steps.length - 1 || !(parseFloat(e.target.value) > 0) || rested[pr[0]] || pr[0] >= n - 1 || !U.rest) return;
+    if(!endsInCal || pr[1] !== U.steps.length - 1 || !(num(e.target.value) > 0) || rested[pr[0]] || pr[0] >= n - 1 || !U.rest) return;
     rested[pr[0]] = true;
     window._draftBoutRest(spec, g, pr[0] + 1);
   });
@@ -10140,6 +10200,7 @@ window.draftRunLogBouts = function(spec, dryRun, onSaved){
     var per = []; for(var r = 0; r < n; r++) per.push(boutCal(r));
     if(!per.some(function(x){ return x != null; })){ if(typeof window._blabCalToast === 'function') window._blabCalToast('Enter at least one number, or close without saving', 'error'); return; }
     var total = Math.round(per.reduce(function(a, x){ return a + (x || 0); }, 0) * 10) / 10;
+    if(avgMode){ var _pd = per.filter(function(x){ return x != null; }); total = Math.round(total / _pd.length); }
     var ballKg = ballStep ? parseFloat((ov.querySelector('#dl-ball') || {}).value) : null;
     if(ballStep && !(ballKg > 0)){ if(typeof window._blabCalToast === 'function') window._blabCalToast('Enter the med ball weight', 'error'); var bi = ov.querySelector('#dl-ball'); if(bi) bi.focus(); return; }
     if(typeof _phxSaveScore === 'function' && !dryRun){
@@ -10526,13 +10587,13 @@ window.draftOpenConesFull = function(sess){
 };
 // v4.9.438 — what he has to beat: the last saved total for this drill and its per-round split
 // (the runner's note is "rounds: 12, 13, -, 14").
-window.draftToBeat = function(id){
+window.draftToBeat = function(id, lowerBetter){
   var h = (typeof _phxHistoryFor === 'function') ? _phxHistoryFor(id) : [];
   if(!h.length) return null;
   var last = h[0], m = String(last.notes || '').match(/rounds:\s*([0-9.,\s-]+)/);
   var per = m ? m[1].split(',').map(function(x){ x = x.trim(); return x === '-' || x === '' ? null : parseFloat(x); }) : [];
-  var best = h.reduce(function(b, r){ var v = parseFloat(r.score); return isNaN(v) ? b : Math.max(b, v); }, -Infinity);
-  return { last: parseFloat(last.score), per: per, best: best > -Infinity ? best : null, date: (last.date || '').slice(0, 10) };
+  var best = h.reduce(function(b, r){ var v = parseFloat(r.score); return isNaN(v) ? b : (lowerBetter ? Math.min(b, v) : Math.max(b, v)); }, lowerBetter ? Infinity : -Infinity);
+  return { last: parseFloat(last.score), per: per, best: isFinite(best) ? best : null, date: (last.date || '').slice(0, 10) };
 };
 window.draftGuidedBlock = function(ex, dry){
   var spec = ex._guidedSpec; if(!spec || typeof document === 'undefined') return null;
@@ -10727,6 +10788,7 @@ setInterval(function(){
     var txt = window.draftSessClockText(wd[0], wd[1]);
     var a = document.getElementById('dc-clock'); if(a) a.textContent = txt;
     var b = document.getElementById('dl-clock'); if(b) b.textContent = txt;
+    var c = document.getElementById('phx-lib-sclock'); if(c && wd[0] === 'lib' && !window._phxDryRun) c.textContent = txt;
   } catch(_e){}
 }, 1000);
 window.draftOpenConditioning = function(week, day, sess){
@@ -15272,7 +15334,7 @@ var _PHX_AWAKE_SCREENS = ['screen-nut2', 'screen-nutrition', 'screen-peptide', '
 var _PHX_NOSLEEP_SRC = 'data:video/mp4;base64,AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAAMpbW9vdgAAAGxtdmhkAAAAAAAAAAAAAAAAAAAD6AAAB9AAAQAAAQAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAlN0cmFrAAAAXHRraGQAAAADAAAAAAAAAAAAAAABAAAAAAAAB9AAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAABAAAAAQAAAAAAAkZWR0cwAAABxlbHN0AAAAAAAAAAEAAAfQAAAAAAABAAAAAAHLbWRpYQAAACBtZGhkAAAAAAAAAAAAAAAAAABAAAAAgABVxAAAAAAALWhkbHIAAAAAAAAAAHZpZGUAAAAAAAAAAAAAAABWaWRlb0hhbmRsZXIAAAABdm1pbmYAAAAUdm1oZAAAAAEAAAAAAAAAAAAAACRkaW5mAAAAHGRyZWYAAAAAAAAAAQAAAAx1cmwgAAAAAQAAATZzdGJsAAAAtnN0c2QAAAAAAAAAAQAAAKZhdmMxAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAABAAEABIAAAASAAAAAAAAAABFUxhdmM2MC4zMS4xMDIgbGlieDI2NAAAAAAAAAAAAAAAGP//AAAALGF2Y0MBQsAK/+EAFWdCwAraewEQAAADABAAAAMAIPEiagEABGjOPIAAAAAQcGFzcAAAAAEAAAABAAAAFGJ0cnQAAAAAAAAKZAAACmQAAAAYc3R0cwAAAAAAAAABAAAAAgAAQAAAAAAUc3RzcwAAAAAAAAABAAAAAQAAABxzdHNjAAAAAAAAAAEAAAABAAAAAgAAAAEAAAAcc3RzegAAAAAAAAAAAAAAAgAAApAAAAAJAAAAFHN0Y28AAAAAAAAAAQAAA1kAAABidWR0YQAAAFptZXRhAAAAAAAAACFoZGxyAAAAAAAAAABtZGlyYXBwbAAAAAAAAAAAAAAAAC1pbHN0AAAAJal0b28AAAAdZGF0YQAAAAEAAAAATGF2ZjYwLjE2LjEwMAAAAAhmcmVlAAACoW1kYXQAAAJ6BgX//3bcRem95tlIt5Ys2CDZI+7veDI2NCAtIGNvcmUgMTY0IHIzMTA4IDMxZTE5ZjkgLSBILjI2NC9NUEVHLTQgQVZDIGNvZGVjIC0gQ29weWxlZnQgMjAwMy0yMDIzIC0gaHR0cDovL3d3dy52aWRlb2xhbi5vcmcveDI2NC5odG1sIC0gb3B0aW9uczogY2FiYWM9MCByZWY9MSBkZWJsb2NrPTE6MDowIGFuYWx5c2U9MHgxOjB4MSBtZT1oZXggc3VibWU9MiBwc3k9MSBwc3lfcmQ9MS4wMDowLjAwIG1peGVkX3JlZj0wIG1lX3JhbmdlPTE2IGNocm9tYV9tZT0xIHRyZWxsaXM9MCA4eDhkY3Q9MCBjcW09MCBkZWFkem9uZT0yMSwxMSBmYXN0X3Bza2lwPTEgY2hyb21hX3FwX29mZnNldD0wIHRocmVhZHM9MSBsb29rYWhlYWRfdGhyZWFkcz0xIHNsaWNlZF90aHJlYWRzPTAgbnI9MCBkZWNpbWF0ZT0xIGludGVybGFjZWQ9MCBibHVyYXlfY29tcGF0PTAgc3RpdGNoYWJsZT0xIGNvbnN0cmFpbmVkX2ludHJhPTAgYmZyYW1lcz0wIHdlaWdodHA9MCBrZXlpbnQ9MjUwIGtleWludF9taW49MSBzY2VuZWN1dD00MCBpbnRyYV9yZWZyZXNoPTAgcmNfbG9va2FoZWFkPTEwIHJjPWNyZiBtYnRyZWU9MSBjcmY9MjMuMCBxY29tcD0wLjYwIHFwbWluPTAgcXBtYXg9NjkgcXBzdGVwPTQgaXBfcmF0aW89MS40MCBhcT0xOjEuMDAAgAAAAA5liIQGf///D0UAAU9/gAAAAAVBmiAY9Q==';
 function _phxOnAwakeScreen(){
   try {
-    if(document.getElementById('draft-cond') || document.getElementById('dg-run') || document.getElementById('count-in-overlay')) return true;
+    if(document.getElementById('draft-cond') || document.getElementById('dg-run') || document.getElementById('phx-lib-run') || document.getElementById('count-in-overlay')) return true;
     var ro = document.getElementById('rest-overlay'); if(ro && ro.classList.contains('active')) return true;
     var a = document.querySelector('.screen.active'); return !!(a && _PHX_AWAKE_SCREENS.indexOf(a.id) >= 0);
   } catch(_e){ return false; }
@@ -43716,9 +43778,9 @@ window.blabCalEntryView = function(e){
     }
   }
   return {
-    eyebrow: window.trnEyebrow(e.blabWeek) + ' · Day ' + e.blabDay,
+    eyebrow: e.eyebrow || (window.trnEyebrow(e.blabWeek) + ' · Day ' + e.blabDay),
     title:   window.trnDayLabel(e.blabWeek, e.blabDay) || ('Day ' + e.blabDay),
-    sub:     _vp.sub,
+    sub:     e.optional ? 'Optional \u2014 do it if you can' : _vp.sub,
     onStart: 'window.blabOpenSession(' + e.blabWeek + ',' + e.blabDay + ')',
     blocked: blocked,
     blockNote: note
@@ -46003,6 +46065,17 @@ CORE: [
       _phxMv('Ab Wheel Rollout (slow eccentric 3s)','3 × 6') ],
     config:{} },
 
+  // v4.9.462 — Jon 13 Dec: "the carry session tomorrow maybe with something small added for core". A
+  // short add-on for the end of a WOD or lift day: no planks, no hanging, nothing overhead, so it is
+  // safe to tack onto a pressing or carry day while the pec / shoulder settles.
+  { id:'core-mini', name:'C1 — Core Mini (10 min)', cat:'CORE', coreType:'Core Strength',
+    format:'CORE — Add-on', renderer:'core', scoreType:'load', scoreLabel:'Cable crunch load (kg)',
+    note:'Ten minutes after the main session. Slow and controlled: ribs down, exhale hard at the bottom of every crunch.',
+    movements:[ _phxMv('Cable Crunch','3 × 15'),
+      _phxMv('Reverse Crunch','3 × 12'),
+      _phxMv('Dead Bug','2 × 10 each side') ],
+    config:{} },
+
 ],
 };
 
@@ -46132,6 +46205,7 @@ function _phxSaveScore(session, rawScore, notes, extra){
     tier:(session.tier||session.coreType||''), score:String(rawScore), score_type:session.scoreType,
     date:new Date().toISOString(), notes:fullNotes, is_pb:isPb, sets:(extra&&extra.sets)||null };
   var all=_phxScoresAll(); all.push(rec); _phxScoresWrite(all);
+  try { if(session && session.id && typeof window.draftSessClockStop === 'function') window.draftSessClockStop('lib', session.id, session.name); } catch(_sc){}   // v4.9.462
   // v4.9.329: a finished session must also READ as finished on Today. Placed after the
   // score is stored and below the _phxDryRun early return above, so a preview can never
   // reach it. `session` is a string on one legacy call path (the custom-session builder,
@@ -46549,6 +46623,17 @@ function _phxStartSession(id, dryRun){
   window._phxDryRun = !!dryRun;
   _phxClearTick();
   var r=s.renderer;
+  // v4.9.462 — Jon 13 Dec: the conditioning rules on the WODs. "For all the treadmill, bike and row intervals
+  // ... not to have the timer in the app just the cals/metres for each rep" (20 Nov). A library interval WOD on
+  // a machine (Tartarus, Legionnaire ROW) opens the drill sheet: one box per rep for the monitor's number,
+  // the rest starts when it is entered, the next rep is locked until then, last time's reps beside each.
+  var _mg = (r==='intervals') ? window._phxMachineIntervalSpec(s) : null;
+  if(_mg){
+    window._draftOpenWD = ['lib', s.id];
+    if(!dryRun) window.draftSessClockStart('lib', s.id);
+    window.draftRunLogBouts(_mg, dryRun, null);
+    return;
+  }
   if(r==='time') _phxRenderTime(s);
   else if(r==='amrap') _phxRenderAmrap(s);
   else if(r==='load') _phxRenderLoad(s);
@@ -46556,7 +46641,36 @@ function _phxStartSession(id, dryRun){
   else if(r==='intervals') _phxRenderIntervals(s);
   else _phxRenderCore(s);
   if(!dryRun && typeof window._phxInjectPastNotes === 'function') window._phxInjectPastNotes(s);
+  window._phxLibClockMount(s, dryRun);
 }
+// v4.9.462 — Jon 13 Dec: the conditioning-session rules on the Phoenix WODs too. One of them (v4.9.458): "a
+// total time timer too running throughout so can look at speeding up transitions". Every library session
+// gets the same SESSION clock as the Draft drills: started on open, kept across a reopen the same day
+// (wall clock), stopped and filed in phx_sclock_hist when the score is saved. Key 'lib' + session id.
+window._phxLibClockMount = function(s, dryRun){
+  try {
+    if(!s || !s.id || typeof document === 'undefined') return;
+    if(!dryRun) window.draftSessClockStart('lib', s.id);
+    window._draftOpenWD = ['lib', s.id];
+    if(typeof _phxKeepAwakeHere === 'function') _phxKeepAwakeHere();
+    var o = document.getElementById('phx-lib-run'); if(!o || document.getElementById('phx-lib-sclock')) return;
+    var last = window.draftSessLast(s.name);
+    var bar = document.createElement('div');
+    bar.style.cssText = 'display:flex;justify-content:space-between;align-items:baseline;padding:8px 16px;border-bottom:1px solid var(--border);background:var(--bg);font-family:var(--font-d);font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--text3);';
+    bar.innerHTML = '<span>Session' + (last ? ' \u00b7 last ' + last : '') + '</span><span id="phx-lib-sclock" style="font-size:16px;font-weight:900;color:var(--gold);letter-spacing:1px;">' +
+      (dryRun ? 'preview' : window.draftSessClockText('lib', s.id)) + '</span>';
+    var head = o.firstElementChild;
+    if(head && head.nextSibling) o.insertBefore(bar, head.nextSibling); else o.appendChild(bar);
+  } catch(_e){}
+};
+window._phxMachineIntervalSpec = function(s){
+  var c = (s && s.config) || {};
+  if(!s || s.renderer !== 'intervals' || !c.efforts || !/\b(row|rower|bike|ski|erg|assault)\b/i.test(String(c.work || ''))) return null;
+  var unit = s.scoreType === 'avg_split' ? 'time' : (s.scoreType === 'calories' ? 'cal' : 'm');
+  return Object.assign({}, s, { guided: { logOnly: true, rounds: c.efforts, restSec: c.restSec || 0,
+    steps: [{ label: 'Rep', sub: c.work + ' all out \u2014 ' + (unit === 'time' ? 'the time on the monitor' : unit === 'cal' ? 'calories on the monitor' : 'metres on the monitor'), machine: true }],
+    entry: { per: 'round', unit: unit, endLabel: unit === 'time' ? 'Average split' : 'Total' } } });
+};
 function _phxRunOverlay(s){
   var o = _phxLibOverlay('phx-lib-run',9560);
   // A preview that looks identical to the real thing is a trap: he finishes it, sees a
@@ -46708,7 +46822,11 @@ function _phxRenderTime(s){
 // 2) AMRAP — countdown, +round, partial reps. Score = rounds.reps.
 function _phxRenderAmrap(s){
   var o=_phxRunOverlay(s), plan=phxBuildSessionPlan(s), remain=plan.durationSec, rounds=0, partial=0, ended=false;
-  var movHtml=plan.steps.map(function(m){ return '<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);"><span style="font-family:var(--font-d);font-size:13px;text-transform:uppercase;color:var(--text);">'+m.name+'</span><span style="font-family:var(--font-d);font-size:13px;font-weight:700;color:var(--gold);">'+m.detail+'</span></div>'; }).join('');
+  // v4.9.462 — Jon 13 Dec: conditioning rules on the WODs, "tick each round". Each movement is a tick, in
+  // order; the active one is the only one that takes a tap; ticking the last adds the round. Partial reps
+  // follow the ticks (the +/- stay, for a correction).
+  var mi=0, amReps=plan.steps.map(function(m){ var p=_phxParseMoveDetail(m.detail); return p.reps||0; });
+  var movHtml='<div id="phx-am-list"></div>';
   o.innerHTML=_phxLibHeader(s.format, s.name, null)+_phxClockBox('phx-run-clock','Time Remaining')+
     '<div style="padding:0 16px 12px;text-align:center;"><div style="font-family:var(--font-d);font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--text3);">Rounds</div>'+
       '<div style="display:flex;align-items:center;justify-content:center;gap:20px;margin-top:6px;">'+
@@ -46723,16 +46841,35 @@ function _phxRenderAmrap(s){
         '<div id="phx-rep-plus" style="width:38px;height:38px;border-radius:50%;border:1px solid var(--border2);color:var(--text2);display:flex;align-items:center;justify-content:center;font-size:22px;cursor:pointer;">+</div>'+
       '</div></div>'+
     '<div style="padding:8px 16px 16px;flex:1;"><div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px;">'+
-      '<div style="font-family:var(--font-d);font-size:9px;letter-spacing:3px;text-transform:uppercase;color:var(--text3);margin-bottom:6px;">Per Round</div>'+movHtml+'</div></div>'+
+      '<div style="font-family:var(--font-d);font-size:9px;letter-spacing:3px;text-transform:uppercase;color:var(--text3);margin-bottom:6px;">Per Round \u2014 tick each one as you finish it</div>'+movHtml+'</div></div>'+
     '<div style="padding:12px 16px 28px;background:var(--bg2);border-top:1px solid var(--border);position:sticky;bottom:0;">'+_phxFinishBtn('Finish — Log Score')+'</div>';
   o.querySelector('.phx-lib-back').onclick=function(){ _phxClearTick(); o.remove(); _phxOpenSessionDetail(s.id); };
-  function paint(){ var c=document.getElementById('phx-round-count'); if(c) c.textContent=rounds; var p=document.getElementById('phx-rep-count'); if(p) p.textContent=partial; }
+  function paintAm(){
+    var L=document.getElementById('phx-am-list'); if(!L) return;
+    L.innerHTML=plan.steps.map(function(m, i){
+      var done=i<mi, act=i===mi;
+      return '<div data-am="'+i+'" style="display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--border);opacity:'+(act||done?'1':'0.45')+';">'+
+        '<div style="flex:1;min-width:0;"><div style="font-family:var(--font-d);font-size:13px;text-transform:uppercase;color:var(--text);">'+m.name+'</div>'+
+        '<div style="font-family:var(--font-d);font-size:12px;font-weight:700;color:var(--gold);">'+m.detail+'</div></div>'+
+        (done?'<div style="width:72px;text-align:center;color:var(--green,#4CAF50);font-size:18px;">&#10003;</div>'
+             :(act?'<button class="phx-am-done" style="width:72px;padding:10px 0;background:var(--gold);border:none;border-radius:var(--radius);font-family:var(--font-d);font-size:12px;font-weight:900;color:#000;cursor:pointer;">DONE</button>'
+                  :'<div style="width:72px;"></div>'))+'</div>';
+    }).join('');
+    var b=L.querySelector('.phx-am-done');
+    if(b) b.onclick=function(){
+      partial+=amReps[mi]; mi++;
+      if(mi>=plan.steps.length){ rounds++; partial=0; mi=0; }
+      paint();
+    };
+  }
+  function paint(){ var c=document.getElementById('phx-round-count'); if(c) c.textContent=rounds; var p=document.getElementById('phx-rep-count'); if(p) p.textContent=partial; paintAm(); }
   document.getElementById('phx-round-plus').onclick=function(){ rounds++; paint(); };
   document.getElementById('phx-round-minus').onclick=function(){ if(rounds>0) rounds--; paint(); };
   document.getElementById('phx-rep-plus').onclick=function(){ partial++; paint(); };
   document.getElementById('phx-rep-minus').onclick=function(){ if(partial>0) partial--; paint(); };
   function finish(){ if(ended) return; ended=true; _phxClearTick(); o.remove(); _phxOpenScoreEntry(s, rounds+' + '+partial); }
   var el0=document.getElementById('phx-run-clock'); if(el0) el0.textContent=phxFmtTime(remain);
+  paintAm();
   // v4.9.118 FIX 3: the AMRAP window opens on its full duration only after GO!.
   // FIX 1: remaining time is durationSec minus elapsed-since-start, never a decrement, so a
   // screen lock can't hand back extra minutes (or eat them).

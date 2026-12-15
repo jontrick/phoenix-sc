@@ -748,3 +748,5 @@ end of block 1 → "Easy spin 3 min" 2:58 with the block entry.
   a library WOD inside the Draft drill list now call `_phxOpenOverview(id)` = `_phxOpenSessionDetail` with
   back = close. Its START runs the session (count-in). Dry run from the drill list still goes direct.
   Atlas and Ragnarok sandbag carries 30 → 25 kg. Browser-proven.
+- **v4.9.465 (16 Dec) — Atlas farmers walk 32 → 30 kg each hand.** Jon: "Farmers walk is 30kg each side".
+  Valkyrie's farmers carry (24 kg, a lighter prescription) left as is.

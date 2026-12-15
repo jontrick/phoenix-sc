@@ -3557,7 +3557,7 @@ var sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{
 });
 
 // ====== VERSION / CACHE BUST ======
-var APP_VERSION='4.9.463';
+var APP_VERSION='4.9.464';
 // v4.9.453 — Jon 1 Dec: "Need to fix the fact sonnet version retired". The model was hard-coded as
 // claude-sonnet-4-5 in 9 places (coach, core / WOD builders, peptide + nutrition helpers); it is now
 // one constant, so the next retirement is a one-line change. Calls go through the phoenix-coach
@@ -10944,6 +10944,7 @@ window.draftOpenConditioning = function(week, day, sess){
           } catch(_rt){}
         }
       });
+      else if(!dry && typeof window._phxOpenOverview === 'function') window._phxOpenOverview(spec.id);   // v4.9.464: overview first
       else if(typeof _phxStartSession === 'function') _phxStartSession(spec.id, dry);
       return;
     }
@@ -43759,7 +43760,10 @@ window.blabCalEntryView = function(e){
       sub:     'Added session',
       // v4.9.171: was openPhxSession(...), which is not defined anywhere in the app.
     // This string becomes an onclick, so every scheduled WOD/Core had a dead Start.
-    onStart: e.libId ? ("_phxStartSession('" + String(e.libId).replace(/'/g, "") + "')") : '',
+    // v4.9.464 — Jon 16 Dec: "when say go from main screen it shouldn't go straight to the 5 sec count - should
+    // have session overview - all conditioning/wods needs this step as a rule". Start = the overview sheet
+    // (how it works, format, previous best, movements, START); its START runs the session.
+    onStart: e.libId ? ("window._phxOpenOverview('" + String(e.libId).replace(/'/g, "") + "')") : '',
       blocked: false,
       blockNote: ''
     };
@@ -44254,7 +44258,7 @@ window._blabCalEntryTap = function(entryId){
     onSelect: function(v){
       if(v === 'start'){
         if(isBlab && typeof window.blabOpenSession === 'function') window.blabOpenSession(entry.blabWeek, entry.blabDay);
-        else if(entry.libId && typeof _phxStartSession === 'function') _phxStartSession(entry.libId);
+        else if(entry.libId && typeof window._phxOpenOverview === 'function') window._phxOpenOverview(entry.libId);   // v4.9.464
       }
       else if(v === 'preview'){ if(typeof window.blabOpenAuditDay === 'function') window.blabOpenAuditDay(entry.blabWeek, entry.blabDay, false); }
       else if(v === 'move'){ window._blabCalOpenMoveSheet(entryId); }
@@ -45885,7 +45889,7 @@ WOD: [
   { id:'titan-atlas', name:'Atlas', cat:'WOD', tier:'CONDITIONING',
     format:'FOR TIME', renderer:'time', scoreType:'time', scoreLabel:'Total time',
     note:'Loaded carries. You cannot put it down — drop = restart that segment.',
-    movements:[ _phxMv('Farmers Walk','400m · 32kg each hand'), _phxMv('Sandbag Carry','200m · 30kg'),
+    movements:[ _phxMv('Farmers Walk','400m · 32kg each hand'), _phxMv('Sandbag Carry','200m · 25kg'),
       _phxMv('Overhead KB Carry','100m · 24kg each') ],
     config:{ chipper:true } },
 
@@ -45905,7 +45909,7 @@ WOD: [
     format:'FOR TIME — CHIPPER', renderer:'time', scoreType:'time', scoreLabel:'Total time',
     note:'Every domain in one workout. Push press from rack if needed.',
     movements:[ _phxMv('Row','1000m'), _phxMv('Push Press','30 reps @ 40kg'), _phxMv('Tricep Dips','20 reps'),
-      _phxMv('Sandbag Carry','200m · 30kg'), _phxMv('Box Jump','30 reps @ 24"'),
+      _phxMv('Sandbag Carry','200m · 25kg'), _phxMv('Box Jump','30 reps @ 24"'),
       _phxMv('Run','800m'), _phxMv('Hang Clean','20 reps @ 40kg'), _phxMv('Chest to Floor Burpees','20 reps') ],
     config:{ chipper:true } },
 
@@ -46538,6 +46542,9 @@ function _phxOpenCoreList(type){
 // different action — {actionLabel, onAction, onBack}. Added for the calendar, so a
 // session can be inspected in full before it is scheduled rather than picked blind
 // from a list of names. Existing two-arg call sites are unaffected.
+// v4.9.464 — the overview before a session started from Today or the Draft drill list. Back closes it and
+// leaves you where you were (not the library).
+window._phxOpenOverview = function(id){ return window._phxOpenSessionDetail(id, null, { onBack: function(){} }); };
 window._phxOpenSessionDetail = function(id, backCtx, opts){
   var s=phxSessionById(id); if(!s) return;
   opts = opts || {};

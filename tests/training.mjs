@@ -287,14 +287,14 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
     // Was: includes('openPhxSession') — a name that has never existed. This test was
     // green for six versions while the button was dead. Presence of a name proves
     // nothing; the handler-resolution cases below assert the name RESOLVES.
-    assert.ok(v.onStart.includes('_phxStartSession'), 'and it can be started');
+    assert.ok(v.onStart.includes('_phxOpenOverview'), 'and it can be started (via its overview, v4.9.464)');
   });
 
   test('each session gets its own start action', () => {
     schedule({ sessions: [S(5, 3, dayFromToday(0))], customs: [C('Kronos', dayFromToday(0))] });
     const [a, b] = app.blabCalTodaySessions().map(app.blabCalEntryView);
     assert.ok(a.onStart.includes('blabOpenSession(5,3)'), 'BLAB start targets W5 D3');
-    assert.ok(b.onStart.includes('_phxStartSession'), 'custom start opens the library session');
+    assert.ok(b.onStart.includes('_phxOpenOverview'), 'custom start opens the library session overview');
     assert.ok(a.onStart !== b.onStart, 'the two starts are distinct');
   });
 
@@ -596,7 +596,7 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
     // the card tells him how many sessions today holds.
     assert.ok(inner.innerHTML.includes('0 of 2 done'), 'card says two are scheduled and none done');
     assert.ok(inner.innerHTML.includes('blabOpenSession(5,3)'), 'BLAB start present');
-    assert.ok(inner.innerHTML.includes('_phxStartSession'), 'custom start present');
+    assert.ok(inner.innerHTML.includes('_phxOpenOverview'), 'custom start present');
     assert.equal(card._attrs.onclick, undefined, 'no whole-card tap when it is ambiguous');
   });
 
@@ -3776,7 +3776,7 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
     const html = inner.innerHTML;
     assert.ok(/1 of 2 done/.test(html), 'the header counts what is finished');
     assert.ok(/Completed/.test(html), 'the finished one is tagged');
-    assert.ok(/_phxStartSession/.test(html), 'and the other still offers its start');
+    assert.ok(/_phxOpenOverview/.test(html), 'and the other still offers its start');
     assert.ok(!/blabOpenSession\(5,3\)/.test(html), 'the finished one does NOT offer to reopen');
   });
 
@@ -3795,7 +3795,7 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
     const html = inner.innerHTML;
     assert.ok(/In progress/i.test(html), 'the in-progress state is shown');
     assert.ok(/Resume/.test(html), 'with a resume control');
-    assert.ok(/_phxStartSession/.test(html), 'and the OTHER session is still on screen with its own start');
+    assert.ok(/_phxOpenOverview/.test(html), 'and the OTHER session is still on screen with its own start');
   });
 
   test('CARD: with a calendar, the Today SCREEN shows cards — not the full-width takeover', () => {
@@ -3823,7 +3823,7 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
       app.renderTodayScreen();
       const html = inner.innerHTML;
       assert.ok(/In progress/i.test(html), 'the in-progress session is still identified');
-      assert.ok(/_phxStartSession/.test(html),
+      assert.ok(/_phxOpenOverview/.test(html),
         'and the OTHER session is STILL ON SCREEN — the takeover used to remove it');
       assert.ok(!/blocks already logged today/.test(html),
         'the full-width takeover wording is gone on a calendar day');
@@ -5694,7 +5694,7 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
     const on = app.blabCalSessionsOn('2026-11-03');
     assert.ok(on.some((e) => !e.custom && e.blabDay === 2), 'Tuesday upper still there');
     assert.ok(on.some((e) => e.custom && e.libId === 'titan-kronos'), 'with the added WOD beside it');
-    assert.ok(/_phxStartSession\('titan-kronos'\)/.test(app.blabCalEntryView(on.find((e) => e.custom)).onStart), 'which opens the library session');
+    assert.ok(/_phxOpenOverview\('titan-kronos'\)/.test(app.blabCalEntryView(on.find((e) => e.custom)).onStart), 'which opens the library session overview');
   });
 
   test('DRAFT SESSION: a half-done Draft session is offered to resume', () => {
@@ -7020,5 +7020,10 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
     assert.equal(f('Farmers Carry', '8 lengths \u00d7 25m \u00b7 24kg each hand').length, 8);
     assert.equal(f('Run', '800m').length, 1, 'not a carry');
     assert.equal(f('Farmers Carry', '25m').length, 1, 'one length stays one tick');
+  });
+  test('OVERVIEW: a WOD / core started from Today opens its overview, not the count-in (Jon, 16 Dec)', () => {
+    const v = app.blabCalEntryView({ id: 'x', cat: 'WOD', libId: 'titan-atlas', label: 'Atlas', scheduledDate: '2026-12-16', status: 'pending', custom: true });
+    assert.ok(/_phxOpenOverview\('titan-atlas'\)/.test(v.onStart) && !/_phxStartSession/.test(v.onStart), v.onStart);
+    assert.ok(/25kg/.test(app.phxSessionById('titan-atlas').movements[1].detail), 'sandbags are 25 kg');
   });
 }

@@ -742,3 +742,9 @@ end of block 1 → "Easy spin 3 min" 2:58 with the block entry.
   `_phxCarryLengths(m)` in `_phxRenderTime` (every for-time / chipper library session): carry / farmer / yoke /
   suitcase / waiter with a distance > 25 m → one step per 25 m ("N lengths × L m" keeps its N). Atlas = 16 + 8 + 4
   = 28 ticks (browser-proven). Draft has no carries; the older gym programmes' carries are per-set and untouched.
+- **v4.9.464 (16 Dec) — overview before every WOD / core; sandbags 25 kg.** Jon: "when say go from main screen it
+  shouldn't go straight to the 5 sec count - should have session overview - all conditioning/wods needs this step
+  as a rule" and "the sandbags are 25". Today's Start (calendar view `onStart`), the calendar sheet's Start and
+  a library WOD inside the Draft drill list now call `_phxOpenOverview(id)` = `_phxOpenSessionDetail` with
+  back = close. Its START runs the session (count-in). Dry run from the drill list still goes direct.
+  Atlas and Ragnarok sandbag carries 30 → 25 kg. Browser-proven.

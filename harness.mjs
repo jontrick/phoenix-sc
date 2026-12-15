@@ -385,7 +385,7 @@ hasNotCode("removeItem('phx_last_write_error');_phxOpenDiagnostic();",
 }
 
 
-has("var APP_VERSION='4.9.465'", 'version is 4.9.459');
+has("var APP_VERSION='4.9.466'", 'version is 4.9.466');
 
 // ── TRAINING — the conditioning screen reopens after iOS kills the app (v4.9.407) ─
 // Browser-proven: open Mon/Wed conditioning → hidden+pagehide → relaunch → #draft-cond back;
@@ -1276,7 +1276,7 @@ try {
   // hidden entries, and that gap is asserted rather than left as an unexplained
   // discrepancy for the next reader to talk themselves out of.
   wods.length===22 ? ok('exactly 22 WODs in the library (16 Conditioning + 5 Aerobic + 1 hidden paired part)') : bad('expected 22 WODs, got '+wods.length);
-  core.length===7  ? ok('exactly 7 Core sessions (v4.9.123: R1/R2/R3 + S1/S2/S3; v4.9.465: + C1 Core Mini)') : bad('expected 7 Core, got '+core.length);
+  core.length===7  ? ok('exactly 7 Core sessions (v4.9.123: R1/R2/R3 + S1/S2/S3; v4.9.462: + C1 Core Mini)') : bad('expected 7 Core, got '+core.length);
   all.length===29  ? ok('29 total sessions') : bad('expected 29 sessions, got '+all.length);
   // phxWodsByTier is the GRID view and excludes hidden entries, so this is what Jon
   // can actually see and start. The library total above counts the hidden part too.
@@ -1291,7 +1291,7 @@ try {
              `but only ${hidden} are marked hidden. Something is falling out of the grid unaccounted for.`);
   })();
   sb2.phxWodsByTier('AEROBIC').length===5       ? ok('5 Aerobic sessions') : bad('Aerobic count '+sb2.phxWodsByTier('AEROBIC').length);
-  const ctExpect={'Rotational Focus':3,'Core Strength':4};   // v4.9.465: + C1 Core Mini
+  const ctExpect={'Rotational Focus':3,'Core Strength':4};   // v4.9.462: + C1 Core Mini
   const ct={}; core.forEach(c=>ct[c.coreType]=(ct[c.coreType]||0)+1);
   JSON.stringify(ct)===JSON.stringify(ctExpect) ? ok('Core types 3/4 (Rotational Focus + Core Strength)') : bad('Core types wrong: '+JSON.stringify(ct));
   // every remaining core session is trunk-only — no running / rowing-machine / assault-bike
@@ -2272,7 +2272,7 @@ has("opts.actionLabel || 'Start Session →'", 'PREVIEW: default action preserve
   // Exactly one caller may pass opts — the calendar's preview-then-add. Every other
   // caller (nine library back-buttons and tiles) must keep the default Start action.
   const withOpts = (phxStripComments(html).match(/_phxOpenSessionDetail\([^)]*,\s*\{/g) || []).length;
-  // v4.9.465: + _phxOpenOverview, which passes ONLY onBack (close) — its Start stays the default. Pinned below.
+  // v4.9.464: + _phxOpenOverview, which passes ONLY onBack (close) — its Start stays the default. Pinned below.
   const ovOk = /window\._phxOpenOverview = function\(id\)\{ return window\._phxOpenSessionDetail\(id, null, \{ onBack: function\(\)\{\} \}\); \};/.test(html);
   if (withOpts === 2 && ovOk) ok('PREVIEW: one caller overrides the detail-view action; the overview only sets Back');
   else bad(`PREVIEW: ${withOpts} callers pass opts to _phxOpenSessionDetail, expected 2 (the calendar + the onBack-only overview). ` +
@@ -2430,7 +2430,14 @@ hasNotCode("if(logs.some(function(l){return l.date.split('T')[0]===dateStr;}))",
 
 // ── Start actions and visible failures (v4.9.171) ───────────────────────────
 console.log('\nSession start:');
-has("window._phxOpenOverview('", 'START: custom sessions open their overview, whose Start runs the real _phxStartSession (v4.9.465)');
+has("window._phxOpenOverview('", 'START: custom sessions open their overview, whose Start runs the real _phxStartSession (v4.9.464)');
+// v4.9.466 — Jon 16 Dec: "I asked for no dead bugs in core sessions but in this one today". A standing rule: the
+// dead bug is never prescribed anywhere — library, Draft alternatives, warm-ups, swaps, pools. Only the AI-prompt
+// lines that FORBID it may name it. Proven red: the C1 Core Mini that shipped one (v4.9.462) fails this.
+(() => {
+  const hits = phxStripComments(html).split('\n').filter(l => /dead bug/i.test(l) && !/never prescribe (the )?dead bug/i.test(l));
+  hits.length === 0 ? ok('NODEADBUG: no dead bug prescribed anywhere') : bad('NODEADBUG: ' + hits.length + ' line(s) prescribe a dead bug: ' + hits.map(l => l.trim().slice(0, 80)).join(' | '));
+})();
 has('function _phxStartSession', 'START: and that function exists');
 has('function _blabSessionOpenFailed', 'START: a failed open has a visible surface');
 has("_phxRecordWriteError('blabOpenSession'", 'START: failures reach Diagnostic');
@@ -2599,7 +2606,7 @@ has('window.blabTrainingStateOn = function',        'CONTRACT: question-shaped s
   // blabCalMarkCompleted, which had only ever stamped BLAB sessions.
   // v4.9.341: +2 — draftStart and draftReturnToBlab (Training) swap the calendar's
   // BLAB sessions for Draft's and back.
-  const MINE = 36;   // v4.9.465: +1 _draftWeek1214; v4.9.462: +1 _draftRamp1202; v4.9.378: +1 draftReconcileCustoms; v4.9.382: +1 _draftRepairSat7; v4.9.390: +1 _draftReschedule1109; v4.9.439: +1 draftCarryTargets; v4.9.448: +3 draftPushTestsPlan / draftPushTests / _draftPush1124; v4.9.449: +1 _draftCalWeekNow; v4.9.450: +1 draftUpcomingExerciseNames (Training)
+  const MINE = 36;   // v4.9.462: +1 _draftWeek1214; v4.9.460: +1 _draftRamp1202; v4.9.378: +1 draftReconcileCustoms; v4.9.382: +1 _draftRepairSat7; v4.9.390: +1 _draftReschedule1109; v4.9.439: +1 draftCarryTargets; v4.9.448: +3 draftPushTestsPlan / draftPushTests / _draftPush1124; v4.9.449: +1 _draftCalWeekNow; v4.9.450: +1 draftUpcomingExerciseNames (Training)
   if (n === MINE) ok('CONTRACT: blabCalGet has only its ' + MINE + ' Training call sites');
   else bad(`CONTRACT: blabCalGet is invoked ${n}× in code, expected ${MINE} (all Training's). ` +
            `If you added one, update the count. If a peer added one, that is my internal storage ` +

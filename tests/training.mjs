@@ -7026,4 +7026,8 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
     assert.ok(/_phxOpenOverview\('titan-atlas'\)/.test(v.onStart) && !/_phxStartSession/.test(v.onStart), v.onStart);
     assert.ok(/25kg/.test(app.phxSessionById('titan-atlas').movements[1].detail), 'sandbags are 25 kg');
   });
+  test('NODEADBUG: C1 Core Mini and the injury alternatives prescribe no dead bug (Jon, 16 Dec)', () => {
+    const m = app.phxSessionById('core-mini').movements.map((x) => x.name);
+    assert.ok(!m.some((n) => /dead bug/i.test(n)) && m.includes('Decline Sit-Up'), m.join(', '));
+  });
 }

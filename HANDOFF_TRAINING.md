@@ -750,3 +750,9 @@ end of block 1 → "Easy spin 3 min" 2:58 with the block entry.
   Atlas and Ragnarok sandbag carries 30 → 25 kg. Browser-proven.
 - **v4.9.465 (16 Dec) — Atlas farmers walk 32 → 30 kg each hand.** Jon: "Farmers walk is 30kg each side".
   Valkyrie's farmers carry (24 kg, a lighter prescription) left as is.
+- **v4.9.466 (16 Dec) — NO DEAD BUG, anywhere (standing rule).** Jon: "I asked for no dead bugs in core sessions
+  but in this one today - please re write". C1 Core Mini (v4.9.462) shipped one — my miss. Core Mini = cable
+  crunch, reverse crunch, decline sit-up. Also removed from: injury alternatives (groin, hang → cable crunch),
+  the L-ham-abs choice list, the core warm-up (→ bird dog), swaps, the movement-pattern pool, three older
+  programme templates, and the AI coach prompts (now say "never prescribe dead bug"). Harness NODEADBUG fails on
+  any uncommented line naming it except a "never prescribe" line — proven red by reinserting it.

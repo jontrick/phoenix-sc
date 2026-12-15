@@ -3557,7 +3557,7 @@ var sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{
 });
 
 // ====== VERSION / CACHE BUST ======
-var APP_VERSION='4.9.465';
+var APP_VERSION='4.9.466';
 // v4.9.453 — Jon 1 Dec: "Need to fix the fact sonnet version retired". The model was hard-coded as
 // claude-sonnet-4-5 in 9 places (coach, core / WOD builders, peptide + nutrition helpers); it is now
 // one constant, so the next retirement is a one-line change. Calls go through the phoenix-coach
@@ -8306,7 +8306,7 @@ var _DRAFT_ALTS = {
   olympic: [{ name:'KB Swing — Explosive', tag:'hinge', reps:8, rest:90, note:'Power without the catch.' },
             { name:'Med Ball Scoop Toss', tag:'throw_s', reps:5, rest:90, note:'Hips drive the throw.' }],
   calf:    [],
-  groin:   [{ name:'Dead Bug', tag:'core', reps:10, rest:45, bodyweight:true, note:'Slow, low back flat.' }],
+  groin:   [{ name:'Cable Crunch', tag:'core', reps:15, rest:45, note:'Ribs down, exhale hard at the bottom.' }],
   curl_h:  [{ name:'Glute Bridge Hold', tag:'iso_hip', reps:'30 s', rest:60, bodyweight:true, note:'Isometric, pain-free.' }],
   lunge:   [{ name:'Barbell Hip Thrust', tag:'hip', reps:10, rest:90, note:'Knee-friendly hip work.' },
             { name:'Glute Bridge Hold', tag:'iso_hip', reps:'30 s', rest:60, bodyweight:true, note:'Isometric, pain-free.' }],
@@ -8326,7 +8326,7 @@ var _DRAFT_ALTS = {
   pull_h:  [{ name:'Chest-Supported DB Row — Light', tag:'pull_part', reps:10, rest:90, note:'Pain-free range only.' }],
   raise:   [{ name:'Band External Rotation', tag:'band', reps:15, rest:45, note:'Elbow at your side, slow.' }],
   arms:    [],
-  hang:    [{ name:'Dead Bug', tag:'core', reps:10, rest:45, bodyweight:true, note:'Slow, low back flat.' }]
+  hang:    [{ name:'Cable Crunch', tag:'core', reps:15, rest:45, note:'Ribs down, exhale hard at the bottom.' }]
 };
 // The core areas: 9 common ones. Anything else is a custom injury.
 var DRAFT_INJURY_AREAS = [
@@ -10664,7 +10664,7 @@ var DRAFT_CHOICE_SLOTS = {
       ['Seated Leg Curl', 'Cable Crunch']
     ],
     a: ['Lying Leg Curl', 'Seated Leg Curl', 'Swiss Ball Hamstring Curl', 'Glute-Ham Raise', 'Nordic Curl', 'Single-Leg DB RDL'],
-    b: ['BOSU Ab Chair Leg Raise', 'Hanging Knee Raise', 'Hanging Leg Raise', 'Ab Wheel Rollout', 'Decline Sit-Up', 'Weighted Decline Sit-Up', 'Cable Crunch', 'Dead Bug', 'Plank (max hold)']
+    b: ['BOSU Ab Chair Leg Raise', 'Hanging Knee Raise', 'Hanging Leg Raise', 'Ab Wheel Rollout', 'Decline Sit-Up', 'Weighted Decline Sit-Up', 'Cable Crunch', 'Plank (max hold)']
   }
 };
 window.draftChoiceGet = function(s, id){
@@ -13198,7 +13198,7 @@ const CORE_CIRCUIT_SESSIONS = [
     {name:'V-Up',               reps:'20', load:'BW', cue:'Touch toes at the top.'},
     {name:'Russian Twist',      reps:'40 total', load:'6kg', cue:'Twist through the trunk, not the arms.'},
     {name:'Plank to Side Plank',reps:'10/side', load:'BW', cue:'Stack hips — no rotation hunt.'},
-    {name:'Dead Bug',           reps:'10/side', load:'BW', cue:'Low back stays flat the whole rep.'}
+    {name:'Reverse Crunch',     reps:'12', load:'BW', cue:'Curl the hips up, lower slowly.'}
   ]},
   {num:6, name:'Hinge & Rotate', format:'AMRAP 18', duration_min:18, exercises:[
     {name:'KB Swing',             reps:'20', load:'24kg', cue:'Snap the hips — not a squat-swing.'},
@@ -13261,7 +13261,7 @@ const CORE_ANTI_ROTATION_SESSIONS = [
     {name:'Pallof Press (half-kneeling)',  reps:'10/side', load:'Cable/band', cue:'Kneeling hip stays square — fight the rotation.'},
     {name:'Copenhagen Plank',             reps:'25 sec/side', load:'BW',     cue:'Adductors squeeze — don\'t let hips drop.'},
     {name:'Single-Leg RDL (KB)',          reps:'8/side',  load:'16-24kg',    cue:'Hip hinge — maintain spinal line.'},
-    {name:'Dead Bug',                     reps:'8/side',  load:'BW',         cue:'Low back glued to floor throughout.'},
+    {name:'Reverse Crunch',               reps:'12',      load:'BW',         cue:'Curl the hips up, lower slowly.'},
     {name:'Waiter Carry',                 reps:'20m/side',load:'12-16kg KB', cue:'Elbow locked — don\'t let the bell tip.'}
   ]},
   {num:3, name:'Stability Supersets', format:'3 × superset', duration_min:22, exercises:[
@@ -13319,7 +13319,7 @@ const CORE_ENDURANCE_SESSIONS = [
     {name:'Plank (90 sec)',          sets:3, reps:'90 sec', load:'BW',      rest_sec:30,  cue:'Count breaths — brace harder every 10th breath.'},
     {name:'Flutter Kick (90 sec)',   sets:3, reps:'90 sec', load:'BW',      rest_sec:30,  cue:'4 inches off the floor — don\'t let the heels drop.'},
     {name:'Side Plank (90 sec)',     sets:3, reps:'45 sec/side', load:'BW', rest_sec:30,  cue:'Hip doesn\'t sag — squeeze the oblique.'},
-    {name:'Dead Bug (90 sec)',       sets:3, reps:'90 sec', load:'BW',      rest_sec:45,  cue:'Slow and deliberate — low back stays sealed.'}
+    {name:'Hollow Hold',             sets:3, reps:'30 sec', load:'BW',      rest_sec:45,  cue:'Low back sealed to the floor.'}
   ]}
 ];
 
@@ -14319,7 +14319,7 @@ function _phxBuildCorePrompt(fmt){
   }
   if(fmt === 'anti_rotation'){
     return 'Generate a core ANTI-ROTATION session (carries, Pallof press, stability, anti-lateral-flexion) for '+dateStr+'. '+
-      'Duration 20-25 minutes. Include: loaded carries (Farmer, Suitcase, Waiter), Pallof Press variations, Copenhagen Plank, Dead Bug, Single-Leg RDL. '+
+      'Duration 20-25 minutes. Include: loaded carries (Farmer, Suitcase, Waiter), Pallof Press variations, Copenhagen Plank, Single-Leg RDL. Never prescribe Dead Bug. '+
       'Sets x reps format with rest periods. Return ONLY valid JSON: '+setsShape+'. 4-5 exercises. Full rest_sec per exercise.';
   }
   if(fmt === 'rotational_power'){
@@ -14336,7 +14336,7 @@ function _phxBuildCorePrompt(fmt){
   return 'Generate a core CIRCUIT session (AMRAP or Chipper, metabolic, rotational-heavy) for '+dateStr+'. '+
     'Duration 15-20 minutes. Format: "AMRAP 15", "AMRAP 18", "AMRAP 20", or "Chipper". '+
     'Include AT LEAST 2 rotational movements (Russian Twist, Woodchop, Pallof Press, Med Ball Rotational Slam, Landmine Rotation). '+
-    'May include dynamic movements (Mountain Climber, V-Up, Hollow Rock, Tuck-Up, Burpee, Box Jump, Jump Rope) and holds (Hollow Hold, L-Sit, Plank variation, Dead Bug). '+
+    'May include dynamic movements (Mountain Climber, V-Up, Hollow Rock, Tuck-Up, Burpee, Box Jump, Jump Rope) and holds (Hollow Hold, L-Sit, Plank variation). Never prescribe Dead Bug. '+
     'Scoring: AMRAP score = rounds.reps; Chipper score = time to completion. '+
     'Return ONLY valid JSON, no commentary, in this exact shape: '+
     '{"name":"<session name>","format":"AMRAP 20","duration_min":20,"score_format":"<rounds.reps or time>","exercises":[{"name":"<exercise>","reps":"<reps>","load":"<load>","coaching_note":"<one short cue>"}]}. '+
@@ -18384,7 +18384,7 @@ CORE TRAINING CONTINUUM (from stability to power — apply progressively):
 
 LEVEL 1: STABILITY / ANTI-EXTENSION (weeks 1-4, all athletes)
 - Foundation of all athletic performance. Deep stabilisers before global movers.
-- Exercises: dead bug, hollow hold, RKC plank, Copenhagen plank, Pallof press.
+- Exercises: hollow hold, RKC plank, Copenhagen plank, Pallof press. NEVER prescribe the dead bug (athlete's standing rule).
 - Purpose: teach the spine to stabilise before loading it.
 
 LEVEL 2: ANTI-ROTATION / ANTI-LATERAL FLEXION (weeks 1-6)
@@ -19983,7 +19983,7 @@ var WU_DYNAMIC={
   ],
   'core':[
     {name:'Cat-Cow',scheme:'2 × 10 reps',cue:'Slow and deliberate. Exhale to flex, inhale to extend. Mobilises the lumbar spine before loading.'},
-    {name:'Dead Bug',scheme:'2 × 8 each side',cue:'Lower back pressed flat. Opposite arm and leg lower slowly. Do not let the lumbar lift.'},
+    {name:'Bird Dog',scheme:'2 × 8 each side',cue:'Opposite arm and leg reach long. Hips square, no rotation.'},
     {name:'Hip 90-90 Stretch',scheme:'2 × 30 sec each side',cue:'Both hips at 90 degrees. Sit tall, breathe into the hip. Hip flexor and external rotator prep.'}
   ],
   'crossfit':[
@@ -21337,7 +21337,7 @@ var TBBS_EXERCISES=[
   {id:'ohpress',name:'DB Overhead Press',swaps:['Landmine Press','Cable Lateral Raise','Machine Shoulder Press','Arnold Press'],injury:['shoulder','wrist']},
   {id:'bbcurl',name:'Barbell Curl',swaps:['DB Curl','EZ Bar Curl','Cable Curl','Hammer Curl'],injury:['wrist','elbow']},
   {id:'tricpush',name:'Rope Tricep Pushdown',swaps:['DB Skullcrusher','Band Pushdown','Overhead Tricep Extension','Close Grip Push Up'],injury:['shoulder','wrist']},
-  {id:'crunch',name:'Crunches',swaps:['Dead Bug','Hollow Hold','Ab Wheel Rollout','Cable Crunch'],injury:['lowerback']}
+  {id:'crunch',name:'Crunches',swaps:['Reverse Crunch','Hollow Hold','Ab Wheel Rollout','Cable Crunch'],injury:['lowerback']}
 ];
 
 function getTBBSScheme(week){
@@ -46072,13 +46072,13 @@ CORE: [
 
   // v4.9.462 — Jon 13 Dec: "the carry session tomorrow maybe with something small added for core". A
   // short add-on for the end of a WOD or lift day: no planks, no hanging, nothing overhead, so it is
-  // safe to tack onto a pressing or carry day while the pec / shoulder settles.
+  // safe to tack onto a pressing or carry day while the pec / shoulder settles. No dead bug (v4.9.466).
   { id:'core-mini', name:'C1 — Core Mini (10 min)', cat:'CORE', coreType:'Core Strength',
     format:'CORE — Add-on', renderer:'core', scoreType:'load', scoreLabel:'Cable crunch load (kg)',
     note:'Ten minutes after the main session. Slow and controlled: ribs down, exhale hard at the bottom of every crunch.',
     movements:[ _phxMv('Cable Crunch','3 × 15'),
       _phxMv('Reverse Crunch','3 × 12'),
-      _phxMv('Dead Bug','2 × 10 each side') ],
+      _phxMv('Decline Sit-Up','2 × 12') ],   // v4.9.466 — Jon 16 Dec: no dead bugs in core, ever
     config:{} },
 
 ],
@@ -48935,7 +48935,7 @@ window.PHX_MOVEMENT_PATTERNS = {
   horizontal_pull: ['Barbell Row','Dumbbell Row','Cable Row','Chest-Supported Row','Inverted Row','Meadows Row'],
   vertical_pull:   ['Pull-up','Chin-up','Lat Pulldown','Neutral Grip Pull-up','Cable Pullover'],
   vertical_push:   ['Overhead Press','Push Press','Dumbbell Shoulder Press','Landmine Press','Arnold Press'],
-  core:            ['Pallof Press','Ab Wheel','RKC Plank','Dead Bug','Hanging Leg Raise','Cable Crunch'],
+  core:            ['Pallof Press','Ab Wheel','RKC Plank','Reverse Crunch','Hanging Leg Raise','Cable Crunch'],
   carry:           ['Farmers Walk','Suitcase Carry','Yoke Carry','Sandbag Carry','Waiter Carry'],
   conditioning:    ['Assault Bike','Row','Run','Ski Erg','Jump Rope','Box Jump','Burpee']
 };

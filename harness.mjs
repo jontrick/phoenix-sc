@@ -385,7 +385,7 @@ hasNotCode("removeItem('phx_last_write_error');_phxOpenDiagnostic();",
 }
 
 
-has("var APP_VERSION='4.9.462'", 'version is 4.9.459');
+has("var APP_VERSION='4.9.463'", 'version is 4.9.459');
 
 // ── TRAINING — the conditioning screen reopens after iOS kills the app (v4.9.407) ─
 // Browser-proven: open Mon/Wed conditioning → hidden+pagehide → relaunch → #draft-cond back;
@@ -1276,7 +1276,7 @@ try {
   // hidden entries, and that gap is asserted rather than left as an unexplained
   // discrepancy for the next reader to talk themselves out of.
   wods.length===22 ? ok('exactly 22 WODs in the library (16 Conditioning + 5 Aerobic + 1 hidden paired part)') : bad('expected 22 WODs, got '+wods.length);
-  core.length===7  ? ok('exactly 7 Core sessions (v4.9.123: R1/R2/R3 + S1/S2/S3; v4.9.462: + C1 Core Mini)') : bad('expected 7 Core, got '+core.length);
+  core.length===7  ? ok('exactly 7 Core sessions (v4.9.123: R1/R2/R3 + S1/S2/S3; v4.9.463: + C1 Core Mini)') : bad('expected 7 Core, got '+core.length);
   all.length===29  ? ok('29 total sessions') : bad('expected 29 sessions, got '+all.length);
   // phxWodsByTier is the GRID view and excludes hidden entries, so this is what Jon
   // can actually see and start. The library total above counts the hidden part too.
@@ -1291,7 +1291,7 @@ try {
              `but only ${hidden} are marked hidden. Something is falling out of the grid unaccounted for.`);
   })();
   sb2.phxWodsByTier('AEROBIC').length===5       ? ok('5 Aerobic sessions') : bad('Aerobic count '+sb2.phxWodsByTier('AEROBIC').length);
-  const ctExpect={'Rotational Focus':3,'Core Strength':4};   // v4.9.462: + C1 Core Mini
+  const ctExpect={'Rotational Focus':3,'Core Strength':4};   // v4.9.463: + C1 Core Mini
   const ct={}; core.forEach(c=>ct[c.coreType]=(ct[c.coreType]||0)+1);
   JSON.stringify(ct)===JSON.stringify(ctExpect) ? ok('Core types 3/4 (Rotational Focus + Core Strength)') : bad('Core types wrong: '+JSON.stringify(ct));
   // every remaining core session is trunk-only — no running / rowing-machine / assault-bike
@@ -2597,7 +2597,7 @@ has('window.blabTrainingStateOn = function',        'CONTRACT: question-shaped s
   // blabCalMarkCompleted, which had only ever stamped BLAB sessions.
   // v4.9.341: +2 — draftStart and draftReturnToBlab (Training) swap the calendar's
   // BLAB sessions for Draft's and back.
-  const MINE = 36;   // v4.9.462: +1 _draftWeek1214; v4.9.462: +1 _draftRamp1202; v4.9.378: +1 draftReconcileCustoms; v4.9.382: +1 _draftRepairSat7; v4.9.390: +1 _draftReschedule1109; v4.9.439: +1 draftCarryTargets; v4.9.448: +3 draftPushTestsPlan / draftPushTests / _draftPush1124; v4.9.449: +1 _draftCalWeekNow; v4.9.450: +1 draftUpcomingExerciseNames (Training)
+  const MINE = 36;   // v4.9.463: +1 _draftWeek1214; v4.9.462: +1 _draftRamp1202; v4.9.378: +1 draftReconcileCustoms; v4.9.382: +1 _draftRepairSat7; v4.9.390: +1 _draftReschedule1109; v4.9.439: +1 draftCarryTargets; v4.9.448: +3 draftPushTestsPlan / draftPushTests / _draftPush1124; v4.9.449: +1 _draftCalWeekNow; v4.9.450: +1 draftUpcomingExerciseNames (Training)
   if (n === MINE) ok('CONTRACT: blabCalGet has only its ' + MINE + ' Training call sites');
   else bad(`CONTRACT: blabCalGet is invoked ${n}× in code, expected ${MINE} (all Training's). ` +
            `If you added one, update the count. If a peer added one, that is my internal storage ` +

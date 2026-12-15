@@ -3557,7 +3557,7 @@ var sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{
 });
 
 // ====== VERSION / CACHE BUST ======
-var APP_VERSION='4.9.462';
+var APP_VERSION='4.9.463';
 // v4.9.453 — Jon 1 Dec: "Need to fix the fact sonnet version retired". The model was hard-coded as
 // claude-sonnet-4-5 in 9 places (coach, core / WOD builders, peptide + nutrition helpers); it is now
 // one constant, so the next retirement is a one-line change. Calls go through the phoenix-coach
@@ -46727,6 +46727,20 @@ window._phxRunPending = function(){
     return r;
   } catch(_e){ return null; }
 };
+// v4.9.463 — Jon 16 Dec: "For atlas can you make it so I tick off each length - they are 25m each so for 400m it
+// will be 16 ... for all carry blocks on all sessions". A carry with a distance becomes one tick per 25 m length
+// ("8 lengths x 25m" keeps its own count). Anything else, or a carry of 25 m or less, passes through unchanged.
+function _phxCarryLengths(m){
+  if(!m || !/carry|farmer|yoke|suitcase|waiter/i.test(m.name || '')) return [m];
+  var d = String(m.detail || ''), rest = d.replace(/^[^\u00b7]*\u00b7?\s*/, ''), n = 0, L = 25;
+  var lx = /(\d+)\s*lengths?\s*[\u00d7x]\s*(\d+)\s*m\b/i.exec(d);
+  if(lx){ n = +lx[1]; L = +lx[2]; }
+  else { var mm = /(\d+)\s*m\b/i.exec(d); if(mm && +mm[1] > 25) n = Math.ceil(+mm[1] / 25); }
+  if(n < 2) return [m];
+  var out = [];
+  for(var i = 1; i <= n; i++) out.push({ name: m.name + ' \u2014 length ' + i + ' of ' + n, detail: L + 'm' + (rest && rest !== d ? ' \u00b7 ' + rest : '') });
+  return out;
+}
 function _phxRenderTime(s){
   var o=_phxRunOverlay(s), plan=phxBuildSessionPlan(s), elapsed=0;
   var resume = (window._phxResumeRunFor === s.id) ? window._phxRunPending() : null;
@@ -46734,7 +46748,7 @@ function _phxRenderTime(s){
   if(resume && resume.id !== s.id) resume = null;
   var rounds=plan.rounds||1;
   var steps=[];
-  for(var rd=0; rd<rounds; rd++){ plan.steps.forEach(function(m){ steps.push({ mv:m, parsed:_phxParseMoveDetail(m.detail), round:rd, reps:0, done:false }); }); }
+  for(var rd=0; rd<rounds; rd++){ plan.steps.forEach(function(m){ _phxCarryLengths(m).forEach(function(m2){ steps.push({ mv:m2, parsed:_phxParseMoveDetail(m2.detail), round:rd, reps:0, done:false }); }); }); }
   var cur=0;
   if(resume && Array.isArray(resume.steps) && resume.steps.length === steps.length){
     resume.steps.forEach(function(x, i){ steps[i].done = !!x[0]; steps[i].reps = x[1] || 0; });

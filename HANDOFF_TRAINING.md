@@ -737,3 +737,8 @@ end of block 1 → "Easy spin 3 min" 2:58 with the block entry.
     locked. Chippers already ticked each movement in order; core / for-load already rest automatically.
     Browser-proven: Tartarus (138 → 1:38, rest 3:00 "Rep 2 coming up", rep 2 unlocked), Ragnar (2 ticks = 15
     partial; 4 ticks = 1 round), Atlas (3 steps + session clock).
+- **v4.9.463 (16 Dec) — carries ticked per 25 m length.** Jon: "For atlas can you make it so I tick off each
+  length - they are 25m each so for 400m it will be 16 ... for all carry blocks on all sessions".
+  `_phxCarryLengths(m)` in `_phxRenderTime` (every for-time / chipper library session): carry / farmer / yoke /
+  suitcase / waiter with a distance > 25 m → one step per 25 m ("N lengths × L m" keeps its N). Atlas = 16 + 8 + 4
+  = 28 ticks (browser-proven). Draft has no carries; the older gym programmes' carries are per-set and untouched.

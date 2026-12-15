@@ -7013,4 +7013,12 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
     assert.equal(app._phxMachineIntervalSpec(app.phxSessionById('titan-atlas')), null);
     assert.ok(app.phxSessionById('core-mini'), 'C1 Core Mini is in the library');
   });
+  test('CARRYLEN: every carry with a distance is one tick per 25 m length (Jon, 16 Dec)', () => {
+    const f = (n, d) => app._phxCarryLengths({ name: n, detail: d });
+    assert.equal(f('Farmers Walk', '400m \u00b7 32kg each hand').length, 16);
+    assert.deepEqual([f('Sandbag Carry', '200m \u00b7 30kg')[2].name, f('Sandbag Carry', '200m \u00b7 30kg')[2].detail], ['Sandbag Carry \u2014 length 3 of 8', '25m \u00b7 30kg']);
+    assert.equal(f('Farmers Carry', '8 lengths \u00d7 25m \u00b7 24kg each hand').length, 8);
+    assert.equal(f('Run', '800m').length, 1, 'not a carry');
+    assert.equal(f('Farmers Carry', '25m').length, 1, 'one length stays one tick');
+  });
 }

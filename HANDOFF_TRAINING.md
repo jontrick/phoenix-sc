@@ -759,3 +759,6 @@ end of block 1 → "Easy spin 3 min" 2:58 with the block entry.
 - **v4.9.467 (17 Dec, in the gym) — reverse lunge pairs with the bench reverse hyper, Weeks 3+.** Jon: "I don't
   have a glute hamstring type machine to superset the reverse lunges today". The Nordic needs an anchor he does
   not have; the reverse hyper (same bench) is the Weeks 1–2 partner. Told him in chat first, then shipped.
+- **v4.9.468 (17 Dec, in the gym) — Weeks 3+ partner = Single-Leg Hip Thrust.** Jon: "None of the benches are high
+  enough and no plyo boxes" (reverse hyper needs height). Shoulders on any bench. Told him in chat: leg curl
+  machine / Swiss ball curl / towel slide curl are fine swaps — note the name. Weeks 1–2 keep the reverse hyper.

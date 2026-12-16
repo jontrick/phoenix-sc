@@ -756,3 +756,6 @@ end of block 1 → "Easy spin 3 min" 2:58 with the block entry.
   the L-ham-abs choice list, the core warm-up (→ bird dog), swaps, the movement-pattern pool, three older
   programme templates, and the AI coach prompts (now say "never prescribe dead bug"). Harness NODEADBUG fails on
   any uncommented line naming it except a "never prescribe" line — proven red by reinserting it.
+- **v4.9.467 (17 Dec, in the gym) — reverse lunge pairs with the bench reverse hyper, Weeks 3+.** Jon: "I don't
+  have a glute hamstring type machine to superset the reverse lunges today". The Nordic needs an anchor he does
+  not have; the reverse hyper (same bench) is the Weeks 1–2 partner. Told him in chat first, then shipped.

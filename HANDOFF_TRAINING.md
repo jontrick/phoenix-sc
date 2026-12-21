@@ -772,3 +772,10 @@ end of block 1 → "Easy spin 3 min" 2:58 with the block entry.
   advance `s.week` (last day is 6). Sandbox-proven on his calendar shape. Archive after 27 Dec.
 - **v4.9.470 (21 Dec) — Hybrid B: strict overhead press 4 × 6 @ 70 % replaces the landmine press.** Jon: "Happy
   for overhead press too. Not sure if have ability to do landmine press".
+- **v4.9.471 (21 Dec) — Hybrid sessions prescribe loads; chin-ups from where he is.** Jon: "You need to reference
+  where I'm at for chin ups as 6 reps weighted may be too much and you should be prescribing loads here too".
+  Chin-ups: last weighted chin-up load → else `D.pullLoad` (2–3 rep load) − 7.5 kg × 5 → else strict test
+  (max − 3, 3–6) at bodyweight. Pull-ups (B): strict max − 3 at bodyweight. Every other loaded movement: his last
+  logged top weight (`<name>_setlog`, "(last time)") → else an estimate from his maxes (DB = each hand: RDL 20 %
+  DL, lunge / Bulgarian 15 % squat, chest-supported row / neutral DB bench 25 % bench, 1-arm row 30 % bench, front
+  squat 60 %, hip thrust 80 % squat, barbell RDL 50 % DL). Finisher loads named: KB 24, goblet 24, farmers 30.

@@ -7045,4 +7045,18 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
     assert.ok(/no wide grip/.test(a.exercises[1].note), 'bench keeps the pec rule');
     assert.equal(app.blabGetSessionData(2, 7), null, 'no hybrid days inside the block');
   });
+  test('HYBRIDLOADS: chin-ups follow his pull-up load or test; every loaded accessory has a kg (Jon, 21 Dec)', () => {
+    startDraft();
+    const st = read(KEY); st.draft.noTests = true; st.draft.pullLoad = 12.5;
+    st.records = Object.assign(st.records || {}, { 'Strict Pull-Up Test_max': 11, 'Single-Arm DB Row_setlog': { date: '2026-12-01', sets: [{ wt: 40, reps: 10 }] } });
+    seed(KEY, st);
+    const chin = () => app.blabGetSessionData(9, 7).exercises[2].movements[0].reps;
+    assert.equal(chin(), '5 @ +5 kg', 'weighted pull-up 12.5 kg for 2-3 -> 5 reps at +5');
+    const c = app.blabGetSessionData(9, 9).exercises[2].movements[1].reps;
+    assert.ok(/40 kg \(last time\)/.test(c), 'his last logged weight wins: ' + c);
+    for (const d of [7, 8, 9]) for (const e of app.blabGetSessionData(9, d).exercises.filter((x) => x.format === 'superset'))
+      for (const m of e.movements) assert.ok(/kg|bodyweight|light/.test(m.reps), d + ' ' + m.name + ': ' + m.reps);
+    const st2 = read(KEY); st2.draft.pullLoad = 0; seed(KEY, st2);
+    assert.equal(chin(), '6 (bodyweight)', 'no load on record -> strict test 11 - 3, capped at 6');
+  });
 }

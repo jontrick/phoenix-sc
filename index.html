@@ -3557,7 +3557,7 @@ var sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{
 });
 
 // ====== VERSION / CACHE BUST ======
-var APP_VERSION='4.9.470';
+var APP_VERSION='4.9.471';
 // v4.9.453 — Jon 1 Dec: "Need to fix the fact sonnet version retired". The model was hard-coded as
 // claude-sonnet-4-5 in 9 places (coach, core / WOD builders, peptide + nutrition helpers); it is now
 // one constant, so the next retirement is a one-line change. Calls go through the phoenix-coach
@@ -8956,16 +8956,37 @@ window._draftGetSessionRaw = function(week, day, s, calf, calWeek){
   // Each: one heavy main lift (ramp to 82.5 %), a second barbell lift, a heavy superset, a volume superset,
   // a short finisher. Pec / shoulder rule kept: bench close / medium grip only. (Overhead press OK — Jon, v4.9.470.)
   if(day >= 7){
+    // v4.9.471 — Jon 21 Dec: "You need to reference where I'm at for chin ups as 6 reps weighted may be too much
+    // and you should be prescribing loads here too". Every loaded movement gets a number: his last logged top
+    // weight for that movement if he has one, else an estimate from his maxes (each hand for dumbbells).
+    var _rec = (s && s.records) || {};
+    var lastWt = function(n){
+      var b = _rec[n + '_setlog'], w = 0;
+      ((b && b.sets) || []).forEach(function(x){ var v = parseFloat(x && x.wt); if(v > w) w = v; });
+      return w || parseFloat(_rec[n + '_wt']) || 0;
+    };
+    var est = function(lift, f){ var m = _draftMax(s, lift).kg; return m ? _draftR25(m * f) : 0; };
+    var ld = function(n, reps, lift, f, each){
+      var w = lastWt(n), k = w || est(lift, f);
+      return reps + (k ? ' @ ' + k + ' kg' + (each ? ' each' : '') + (w ? ' (last time)' : '') : '');
+    };
+    // Chin-ups from where he is: the weighted pull-up load is for 2-3 reps, so 5 reps is about 7.5 kg less;
+    // with no load on record, the strict pull-up test sets bodyweight reps (max - 3).
+    var _pm = _draftPullMax(s), _pl = parseFloat(D.pullLoad) || 0, _chinLast = lastWt('Weighted Chin-Up');
+    var chinKg = _chinLast || (_pl > 0 ? Math.max(0, _draftR25(_pl - 7.5)) : 0);
+    var chinReps = chinKg > 0 ? '5 @ +' + chinKg + ' kg' + (_chinLast ? ' (last time)' : '')
+                              : (_pm ? Math.max(3, Math.min(6, _pm - 3)) + ' (bodyweight)' : '5 (bodyweight)');
+    var chinNote = 'Chin-ups set from ' + (_chinLast ? 'your last weighted chin-ups' : _pl > 0 ? 'your weighted pull-up (+' + _pl + ' kg for 2-3 reps)' : _pm ? 'your strict pull-up test (' + _pm + ' reps)' : 'a safe default') + '. Every rep clean, or drop the load.';
     if(day === 7) return sess('Hybrid A \u2014 Squat + Bench', 70, [
       { name:'Back Squat', format:'percentage_sets', rest:180, sets:ramp('squat', [70, 77.5, 82.5, 82.5, 82.5], [5, 3, 3, 3, 3]),
         note:'HIGH LOAD. Two build-up sets, then 3 \u00d7 3 at 82.5 %. 3 min rest.' + estNote('squat') },
       { name:'Bench Press', format:'percentage_sets', rest:150, sets:flat('bench', 4, 75, 5),
         note:'Close or medium grip only \u2014 no wide grip (pec / shoulder). 2.5 min rest.' + estNote('bench') },
-      SS('Weighted Chin-Up / DB Romanian Deadlift', 3, 90, 'Weighted Chin-Up', '6', 'DB Romanian Deadlift', '10',
-        'Heavy pair. Chin-ups: add load only if 6 clean reps are easy.'),
-      SS('DB Walking Lunge / Chest-Supported DB Row', 3, 60, 'DB Walking Lunge', '12 / leg', 'Chest-Supported DB Row', '12',
-        'VOLUME. Moderate weight, 60 s rest, keep moving.'),
-      afap('Hybrid A Finisher', 3, 60, [{name:'KB Swings', reps:15, kg:true},{name:'Burpees', reps:10},{name:'Assault Bike (cal)', reps:12}],
+      SS('Weighted Chin-Up / DB Romanian Deadlift', 3, 90, 'Weighted Chin-Up', chinReps, 'DB Romanian Deadlift', ld('DB Romanian Deadlift', '10', 'deadlift', 0.2, true),
+        'Heavy pair. ' + chinNote),
+      SS('DB Walking Lunge / Chest-Supported DB Row', 3, 60, 'DB Walking Lunge', ld('DB Walking Lunge', '12 / leg', 'squat', 0.15, true), 'Chest-Supported DB Row', ld('Chest-Supported DB Row', '12', 'bench', 0.25, true),
+        'VOLUME. 60 s rest, keep moving.'),
+      afap('Hybrid A Finisher', 3, 60, [{name:'KB Swings (24 kg)', reps:15, kg:true},{name:'Burpees', reps:10},{name:'Assault Bike (cal)', reps:12}],
         '3 rounds for time, 60 s rest between. Beat it next time.')
     ]);
     if(day === 8) return sess('Hybrid B \u2014 Deadlift + Press', 70, [
@@ -8974,11 +8995,11 @@ window._draftGetSessionRaw = function(week, day, s, calf, calWeek){
       // v4.9.470 — Jon 21 Dec: "Happy for overhead press too. Not sure if have ability to do landmine press".
       { name:'Strict Overhead Press', format:'percentage_sets', rest:120, sets:flat('press', 4, 70, 6),
         note:'Strict, no leg drive. Stop the set if the pec or shoulder complains. 2 min rest.' + estNote('press') },
-      SS('Front Squat / Pull-Up', 3, 120, 'Front Squat', '6', 'Pull-Up', String(_draftPullReps(s)),
-        'Heavy pair. Front squat around ' + (kgOf('squat', 60) || '???') + ' kg (60 % of your back squat).'),
-      SS('DB Bench Press (neutral grip) / Barbell Hip Thrust', 3, 60, 'DB Bench Press (neutral grip)', '12', 'Barbell Hip Thrust', '12',
+      SS('Front Squat / Pull-Up', 3, 120, 'Front Squat', ld('Front Squat', '6', 'squat', 0.6), 'Pull-Up', (_pm ? Math.max(3, _pm - 3) : 5) + ' (bodyweight)',
+        'Heavy pair. Pull-ups ' + (_pm ? 'from your strict test (' + _pm + ' reps), 3 short of max' : 'at bodyweight') + ' \u2014 they come after heavy squats.'),
+      SS('DB Bench Press (neutral grip) / Barbell Hip Thrust', 3, 60, 'DB Bench Press (neutral grip)', ld('DB Bench Press (neutral grip)', '12', 'bench', 0.25, true), 'Barbell Hip Thrust', ld('Barbell Hip Thrust', '12', 'squat', 0.8),
         'VOLUME. Palms facing in on the press. 60 s rest.'),
-      afap('Hybrid B Finisher', 4, 45, [{name:'Goblet Squats', reps:10, kg:true},{name:'Push-Ups', reps:10},{name:'Row (cal)', reps:10}],
+      afap('Hybrid B Finisher', 4, 45, [{name:'Goblet Squats (24 kg)', reps:10, kg:true},{name:'Push-Ups', reps:10},{name:'Row (cal)', reps:10}],
         '4 rounds for time, 45 s rest between.')
     ]);
     return sess('Hybrid C \u2014 Power + Volume', 70, [
@@ -8986,11 +9007,11 @@ window._draftGetSessionRaw = function(week, day, s, calf, calWeek){
         note:'Fast and crisp. Stop a set if the bar slows. 2.5 min rest.' + estNote('clean') },
       { name:'Bench Press', format:'percentage_sets', rest:180, sets:ramp('bench', [70, 77.5, 82.5, 82.5], [5, 3, 3, 3]),
         note:'HIGH LOAD. Close or medium grip only. 3 min rest.' + estNote('bench') },
-      SS('Bulgarian Split Squat / Single-Arm DB Row', 3, 90, 'Bulgarian Split Squat (DBs)', '8 / leg', 'Single-Arm DB Row', '10 / side',
+      SS('Bulgarian Split Squat / Single-Arm DB Row', 3, 90, 'Bulgarian Split Squat (DBs)', ld('Bulgarian Split Squat (DBs)', '8 / leg', 'squat', 0.15, true), 'Single-Arm DB Row', ld('Single-Arm DB Row', '10 / side', 'bench', 0.3),
         'Heavy dumbbells.'),
-      SS('Barbell RDL / Face Pull', 3, 60, 'Barbell Romanian Deadlift', '10', 'Cable Face Pull', '15',
-        'VOLUME. RDL around ' + (kgOf('deadlift', 50) || '???') + ' kg. Face pulls light and strict \u2014 good for the shoulder.'),
-      afap('Hybrid C Finisher', 5, 30, [{name:'Farmers Carry (25 m)', reps:1, kg:true},{name:'KB Swings', reps:10, kg:true},{name:'Burpees', reps:8}],
+      SS('Barbell RDL / Face Pull', 3, 60, 'Barbell Romanian Deadlift', ld('Barbell Romanian Deadlift', '10', 'deadlift', 0.5), 'Cable Face Pull', '15 (light)',
+        'VOLUME. Face pulls light and strict \u2014 good for the shoulder.'),
+      afap('Hybrid C Finisher', 5, 30, [{name:'Farmers Carry (25 m, 30 kg each)', reps:1, kg:true},{name:'KB Swings (24 kg)', reps:10, kg:true},{name:'Burpees', reps:8}],
         '5 rounds for time, 30 s rest. Farmers carry 30 kg each hand.')
     ]);
   }

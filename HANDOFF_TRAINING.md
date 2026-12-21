@@ -762,3 +762,11 @@ end of block 1 → "Easy spin 3 min" 2:58 with the block entry.
 - **v4.9.468 (17 Dec, in the gym) — Weeks 3+ partner = Single-Leg Hip Thrust.** Jon: "None of the benches are high
   enough and no plyo boxes" (reverse hyper needs height). Shoulders on any bench. Told him in chat: leg curl
   machine / Swiss ball curl / towel slide curl are fine swaps — note the name. Weeks 1–2 keep the reverse hyper.
+- **v4.9.469 (21 Dec, Jon in London) — Hybrid total body A / B / C (Draft days 7–9).** Jon: "tomorrow morning,
+  Thursday morning and maybe Sunday will be the sessions this week - I kind of want hybrid total body sessions
+  for these days with combo of high load and volume work". `_draftGetSessionRaw` days 7–9 (content week ≥ 5
+  only): A Squat + Bench, B Deadlift + Press (landmine), C Power Clean + Bench — each a heavy ramp to 82.5 %, a
+  second lift, a heavy superset, a VOLUME superset, an afap finisher. Bench close / medium grip only; no
+  overhead barbell press. `_draftHybrid1222` (Jon only, once, ≤ 27 Dec): W9 D7 Tue 22, D8 Thu 24, D9 Sun 27
+  (eyebrow "CHRISTMAS · HYBRID"); removes the optional Sat 26; keeps optional 28 / 29 / 31. Days 7–9 never
+  advance `s.week` (last day is 6). Sandbox-proven on his calendar shape. Archive after 27 Dec.

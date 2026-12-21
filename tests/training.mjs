@@ -7030,4 +7030,19 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
     const m = app.phxSessionById('core-mini').movements.map((x) => x.name);
     assert.ok(!m.some((n) => /dead bug/i.test(n)) && m.includes('Decline Sit-Up'), m.join(', '));
   });
+  test('HYBRID: days 7-9 are the hybrid total-body sessions after the block; heavy ramp + volume + finisher (Jon, 21 Dec)', () => {
+    startDraft();
+    const st = read(KEY); st.draft.noTests = true; seed(KEY, st);
+    const a = app.blabGetSessionData(9, 7), b = app.blabGetSessionData(9, 8), c = app.blabGetSessionData(9, 9);
+    assert.deepEqual([a.name, b.name, c.name], ['Hybrid A \u2014 Squat + Bench', 'Hybrid B \u2014 Deadlift + Press', 'Hybrid C \u2014 Power + Volume']);
+    assert.equal(app.draftDayLabel(9, 8), 'Hybrid B \u2014 Deadlift + Press');
+    for (const x of [a, b, c]) {
+      assert.equal(x.exercises[0].format, 'percentage_sets', x.name + ' leads heavy');
+      assert.ok(x.exercises.some((e) => e.format === 'superset' && /VOLUME/.test(e.note)), x.name + ' has volume');
+      assert.equal(x.exercises[x.exercises.length - 1].format, 'afap', x.name + ' ends with a finisher');
+    }
+    assert.ok(a.exercises[0].sets.some((z) => z.pct === 82.5), 'squat ramps to 82.5 %');
+    assert.ok(/no wide grip/.test(a.exercises[1].note), 'bench keeps the pec rule');
+    assert.equal(app.blabGetSessionData(2, 7), null, 'no hybrid days inside the block');
+  });
 }

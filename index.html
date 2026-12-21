@@ -3557,7 +3557,7 @@ var sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{
 });
 
 // ====== VERSION / CACHE BUST ======
-var APP_VERSION='4.9.469';
+var APP_VERSION='4.9.470';
 // v4.9.453 — Jon 1 Dec: "Need to fix the fact sonnet version retired". The model was hard-coded as
 // claude-sonnet-4-5 in 9 places (coach, core / WOD builders, peptide + nutrition helpers); it is now
 // one constant, so the next retirement is a one-line change. Calls go through the phoenix-coach
@@ -8137,7 +8137,7 @@ window._draftDayLabelRaw = function(week, day){
   }
   if(week === 5 && day === 5) return 'Retest A — Squat, Clean, Bench';
   if(day === 7) return 'Hybrid A \u2014 Squat + Bench';     // v4.9.469
-  if(day === 8) return 'Hybrid B \u2014 Deadlift + Press';
+  if(day === 8) return 'Hybrid B \u2014 Deadlift + Press';   // press = strict overhead press (v4.9.470)
   if(day === 9) return 'Hybrid C \u2014 Power + Volume';
   if(week === 6){
     if(day === 5) return 'Retest — Field Combine';
@@ -8954,7 +8954,7 @@ window._draftGetSessionRaw = function(week, day, s, calf, calWeek){
   // Jon 21 Dec (London, between blocks): "tomorrow morning, Thursday morning and maybe Sunday will be the
   // sessions this week - I kind of want hybrid total body sessions ... combo of high load and volume work".
   // Each: one heavy main lift (ramp to 82.5 %), a second barbell lift, a heavy superset, a volume superset,
-  // a short finisher. Pec / shoulder rules kept: bench close / medium grip only, no overhead barbell press.
+  // a short finisher. Pec / shoulder rule kept: bench close / medium grip only. (Overhead press OK — Jon, v4.9.470.)
   if(day >= 7){
     if(day === 7) return sess('Hybrid A \u2014 Squat + Bench', 70, [
       { name:'Back Squat', format:'percentage_sets', rest:180, sets:ramp('squat', [70, 77.5, 82.5, 82.5, 82.5], [5, 3, 3, 3, 3]),
@@ -8971,7 +8971,9 @@ window._draftGetSessionRaw = function(week, day, s, calf, calWeek){
     if(day === 8) return sess('Hybrid B \u2014 Deadlift + Press', 70, [
       { name:'Deadlift', format:'percentage_sets', rest:180, sets:ramp('deadlift', [70, 77.5, 82.5, 82.5, 82.5], [5, 3, 3, 3, 3]),
         note:'HIGH LOAD. Two build-up sets, then 3 \u00d7 3 at 82.5 %. Reset every rep. 3 min rest.' + estNote('deadlift') },
-      std('Landmine Press', 4, '8 / side', 'Shoulder-friendly press. Brace hard, press up and slightly forward.', { rest:90 }),
+      // v4.9.470 — Jon 21 Dec: "Happy for overhead press too. Not sure if have ability to do landmine press".
+      { name:'Strict Overhead Press', format:'percentage_sets', rest:120, sets:flat('press', 4, 70, 6),
+        note:'Strict, no leg drive. Stop the set if the pec or shoulder complains. 2 min rest.' + estNote('press') },
       SS('Front Squat / Pull-Up', 3, 120, 'Front Squat', '6', 'Pull-Up', String(_draftPullReps(s)),
         'Heavy pair. Front squat around ' + (kgOf('squat', 60) || '???') + ' kg (60 % of your back squat).'),
       SS('DB Bench Press (neutral grip) / Barbell Hip Thrust', 3, 60, 'DB Bench Press (neutral grip)', '12', 'Barbell Hip Thrust', '12',

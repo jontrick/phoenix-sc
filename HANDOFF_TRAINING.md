@@ -770,3 +770,5 @@ end of block 1 → "Easy spin 3 min" 2:58 with the block entry.
   overhead barbell press. `_draftHybrid1222` (Jon only, once, ≤ 27 Dec): W9 D7 Tue 22, D8 Thu 24, D9 Sun 27
   (eyebrow "CHRISTMAS · HYBRID"); removes the optional Sat 26; keeps optional 28 / 29 / 31. Days 7–9 never
   advance `s.week` (last day is 6). Sandbox-proven on his calendar shape. Archive after 27 Dec.
+- **v4.9.470 (21 Dec) — Hybrid B: strict overhead press 4 × 6 @ 70 % replaces the landmine press.** Jon: "Happy
+  for overhead press too. Not sure if have ability to do landmine press".

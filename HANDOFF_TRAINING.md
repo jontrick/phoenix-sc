@@ -779,3 +779,5 @@ end of block 1 → "Easy spin 3 min" 2:58 with the block entry.
   logged top weight (`<name>_setlog`, "(last time)") → else an estimate from his maxes (DB = each hand: RDL 20 %
   DL, lunge / Bulgarian 15 % squat, chest-supported row / neutral DB bench 25 % bench, 1-arm row 30 % bench, front
   squat 60 %, hip thrust 80 % squat, barbell RDL 50 % DL). Finisher loads named: KB 24, goblet 24, farmers 30.
+- **v4.9.472 (24 Dec, in the gym) — Hybrid B volume pair: DB walking lunge replaces barbell hip thrust.** Jon:
+  "Change bar bell hip thrust today for walking lunges". Told him in chat first.

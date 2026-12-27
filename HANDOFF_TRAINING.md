@@ -781,3 +781,6 @@ end of block 1 → "Easy spin 3 min" 2:58 with the block entry.
   squat 60 %, hip thrust 80 % squat, barbell RDL 50 % DL). Finisher loads named: KB 24, goblet 24, farmers 30.
 - **v4.9.472 (24 Dec, in the gym) — Hybrid B volume pair: DB walking lunge replaces barbell hip thrust.** Jon:
   "Change bar bell hip thrust today for walking lunges". Told him in chat first.
+- **v4.9.473 (27 Dec, in the gym) — Hybrid C: Pendlay row (55 % bench est.) replaces the cable face pull.** Jon:
+  "Can you change cable row for bar pendley row please" — the only cable pull in C was the face pull. Told him in
+  chat first.

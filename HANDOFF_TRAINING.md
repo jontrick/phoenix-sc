@@ -784,3 +784,11 @@ end of block 1 → "Easy spin 3 min" 2:58 with the block entry.
 - **v4.9.473 (27 Dec, in the gym) — Hybrid C: Pendlay row (55 % bench est.) replaces the cable face pull.** Jon:
   "Can you change cable row for bar pendley row please" — the only cable pull in C was the face pull. Told him in
   chat first.
+- **v4.9.474 (28 Dec) — new hybrids D / E / F (Draft days 10–12).** Jon: "plan for tomorrow - prob get another 3
+  sessions in this week"; chose "New hybrid sessions" on "Tue 29, Thu 31, Sat 2". D Bench (doubles @ 85 %) + pause
+  squat; E Deadlift (doubles @ 85 %) + push press; F hang power clean + back squat 3 × 3 @ 82.5 % then 2 × 8 @ 65 %.
+  Each: heavy superset, VOLUME superset, afap finisher, a load on every movement (same `ld` / chin rules as A–C).
+  Kept out: wide grip, hip thrust, landmine, cable, box / high bench, dead bug (test HYBRID2 checks).
+  `_draftHybrid1229` (Jon only, once, ≤ 2 Jan): removes pending optional days from 28 Dec; W10 D10 Tue 29, D11
+  Thu 31, D12 Sat 2 Jan (eyebrow "NEW YEAR · HYBRID"). Archive after 2 Jan. Block 2 setup (3 Jan) still open in
+  OPEN_ITEMS.

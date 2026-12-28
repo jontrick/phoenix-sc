@@ -7059,4 +7059,21 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
     const st2 = read(KEY); st2.draft.pullLoad = 0; seed(KEY, st2);
     assert.equal(chin(), '6 (bodyweight)', 'no load on record -> strict test 11 - 3, capped at 6');
   });
+  test('HYBRID2: days 10-12 are new hybrids D / E / F — heavy lead, volume superset, finisher, a load on every movement (Jon, 28 Dec)', () => {
+    startDraft();
+    const st = read(KEY); st.draft.noTests = true; st.draft.pullLoad = 12.5; seed(KEY, st);
+    const names = [10, 11, 12].map((d) => app.blabGetSessionData(10, d).name);
+    assert.deepEqual(names, ['Hybrid D \u2014 Bench + Pause Squat', 'Hybrid E \u2014 Deadlift + Push Press', 'Hybrid F \u2014 Power + Squat Volume']);
+    for (const d of [10, 11, 12]) {
+      const x = app.blabGetSessionData(10, d);
+      assert.equal(x.exercises[0].format, 'percentage_sets', x.name);
+      assert.ok(x.exercises.some((e) => e.format === 'superset' && /VOLUME/.test(e.note)), x.name + ' volume');
+      assert.equal(x.exercises[x.exercises.length - 1].format, 'afap', x.name + ' finisher');
+      for (const e of x.exercises.filter((y) => y.format === 'superset')) for (const m of e.movements)
+        assert.ok(/kg|bodyweight/.test(m.reps), x.name + ' ' + m.name + ': ' + m.reps);
+      assert.ok(!JSON.stringify(x).match(/Hip Thrust|Landmine|Cable|Dead Bug/i), x.name + ' keeps his exclusions');
+    }
+    assert.equal(app.blabGetSessionData(10, 10).exercises[2].movements[0].reps, '3 @ +12.5 kg', 'weighted pull-up at his load');
+    assert.equal(app.draftDayLabel(10, 12), 'Hybrid F \u2014 Power + Squat Volume');
+  });
 }

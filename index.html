@@ -3557,7 +3557,7 @@ var sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{
 });
 
 // ====== VERSION / CACHE BUST ======
-var APP_VERSION='4.9.473';
+var APP_VERSION='4.9.474';
 // v4.9.453 — Jon 1 Dec: "Need to fix the fact sonnet version retired". The model was hard-coded as
 // claude-sonnet-4-5 in 9 places (coach, core / WOD builders, peptide + nutrition helpers); it is now
 // one constant, so the next retirement is a one-line change. Calls go through the phoenix-coach
@@ -8139,6 +8139,9 @@ window._draftDayLabelRaw = function(week, day){
   if(day === 7) return 'Hybrid A \u2014 Squat + Bench';     // v4.9.469
   if(day === 8) return 'Hybrid B \u2014 Deadlift + Press';   // press = strict overhead press (v4.9.470)
   if(day === 9) return 'Hybrid C \u2014 Power + Volume';
+  if(day === 10) return 'Hybrid D \u2014 Bench + Pause Squat';     // v4.9.474
+  if(day === 11) return 'Hybrid E \u2014 Deadlift + Push Press';
+  if(day === 12) return 'Hybrid F \u2014 Power + Squat Volume';
   if(week === 6){
     if(day === 5) return 'Retest — Field Combine';
     if(day === 6) return 'Retest B — Deadlift, Press, Reps';
@@ -8724,6 +8727,33 @@ window._draftHybrid1222 = function(){
     return true;
   } catch(_e){ if(typeof _phxRecordWriteError === 'function') _phxRecordWriteError('draft.hybrid1222', _e, {}); return false; }
 };
+// v4.9.474 — Jon only, once. New hybrids D Tue 29, E Thu 31, F Sat 2 Jan replace the optional Christmas days
+// still pending from 28 Dec on (he chose "New hybrid sessions" and "Tue 29, Thu 31, Sat 2").
+window._draftHybrid1229 = function(){
+  try {
+    var uid = currentSession && currentSession.user && currentSession.user.id;
+    if(uid !== 'df7fc046-0dd6-4416-b0ce-44b55fa2fb8e') return false;
+    var s = window.blabGetState(); if(!s || s.programme !== 'draft' || !s.draft || s.draft.hybrid1229) return false;
+    if(_phxLocalISO() > '2027-01-02') return false;
+    var cal = window.blabCalGet(); if(!cal || !Array.isArray(cal.sessions)) return false;
+    var wk = 0;
+    cal.sessions.forEach(function(e){ if(e && e.blabWeek && e.scheduledDate <= '2026-12-27' && e.blabWeek > wk) wk = e.blabWeek; });
+    if(!wk) return false;
+    wk = wk + 1;
+    cal.sessions = cal.sessions.filter(function(e){ return !(e && !e.custom && e.optional && e.status !== 'completed' && e.scheduledDate >= '2026-12-28'); });
+    [[10, '2026-12-29'], [11, '2026-12-31'], [12, '2027-01-02']].forEach(function(x){
+      if(!cal.sessions.some(function(e){ return e && e.blabWeek === wk && e.blabDay === x[0]; }))
+        cal.sessions.push({ blabWeek: wk, blabDay: x[0], scheduledDate: x[1], status: 'pending', eyebrow: 'NEW YEAR \u00b7 HYBRID' });
+    });
+    s.draft.hybrid1229 = true;
+    if(!Array.isArray(s.draft.changes)) s.draft.changes = [];
+    s.draft.changes.push({ date: _phxLocalISO(), text: 'New hybrids: D Tue 29, E Thu 31, F Sat 2 Jan' });
+    window.blabSaveState(s);
+    window.blabCalSave(cal);
+    if(typeof renderTodayScreen === 'function') try { renderTodayScreen(); } catch(_r){}
+    return true;
+  } catch(_e){ if(typeof _phxRecordWriteError === 'function') _phxRecordWriteError('draft.hybrid1229', _e, {}); return false; }
+};
 // The Adjust Plan sheet, from the Programme calendar. Each control does one thing in the app, so a
 // change to the plan never needs a developer: move a session (tap / drag), push testing back, end a
 // restriction mode.
@@ -8889,8 +8919,8 @@ window._draftCarry1119 = function(){
 window._draftGetSessionRaw = function(week, day, s, calf, calWeek){
   var _field = (day === 'field');          // v4.9.378 — the split-off field-test session
   week = parseInt(week, 10); day = _field ? 5 : parseInt(day, 10);
-  if(!(week >= 1 && week <= 6 && day >= 1 && day <= 9)) return null;
-  if(day >= 7 && week < 5) return null;   // v4.9.469 — hybrid days 7-9 exist only after the block
+  if(!(week >= 1 && week <= 6 && day >= 1 && day <= 12)) return null;
+  if(day >= 7 && week < 5) return null;   // v4.9.469 — hybrid days 7-9 (v4.9.474: 10-12) exist only after the block
   var D = _draftOf(s);
   var t = week - 1;                       // training week 1..5 (0 = test week)
   var P = window.blabPct;
@@ -8977,6 +9007,47 @@ window._draftGetSessionRaw = function(week, day, s, calf, calWeek){
     var chinReps = chinKg > 0 ? '5 @ +' + chinKg + ' kg' + (_chinLast ? ' (last time)' : '')
                               : (_pm ? Math.max(3, Math.min(6, _pm - 3)) + ' (bodyweight)' : '5 (bodyweight)');
     var chinNote = 'Chin-ups set from ' + (_chinLast ? 'your last weighted chin-ups' : _pl > 0 ? 'your weighted pull-up (+' + _pl + ' kg for 2-3 reps)' : _pm ? 'your strict pull-up test (' + _pm + ' reps)' : 'a safe default') + '. Every rep clean, or drop the load.';
+    // v4.9.474 — Jon 28 Dec: "plan for tomorrow - prob get another 3 sessions in this week" → NEW hybrids D / E / F
+    // (Tue 29, Thu 31, Sat 2). Kept from last week: no wide grip, overhead press OK, Pendlay row, no hip thrust /
+    // landmine / cable / box / high bench, chin-ups from his pull-up data, loads on every movement.
+    var pullTxt3 = _pl > 0 ? '3 @ +' + _pl + ' kg' : (_pm ? Math.max(3, _pm - 3) + ' (bodyweight)' : '5 (bodyweight)');
+    var bwPull = (_pm ? Math.max(3, _pm - 3) : 5) + ' (bodyweight)';
+    if(day === 10) return sess('Hybrid D \u2014 Bench + Pause Squat', 70, [
+      { name:'Bench Press', format:'percentage_sets', rest:180, sets:ramp('bench', [70, 77.5, 82.5, 85, 85], [5, 3, 2, 2, 2]),
+        note:'HIGH LOAD. Build to 3 heavy doubles at 85 %. Close or medium grip only. 3 min rest.' + estNote('bench') },
+      { name:'Pause Back Squat', format:'percentage_sets', rest:150, sets:flat('squat', 4, 72.5, 4),
+        note:'2-second pause in the bottom, stay tight, drive up. 2.5 min rest.' + estNote('squat') },
+      SS('Weighted Pull-Up / DB Reverse Lunge', 4, 90, 'Weighted Pull-Up', pullTxt3, 'DB Reverse Lunge', ld('DB Reverse Lunge', '8 / leg', 'squat', 0.15, true),
+        'Heavy pair. Pull-ups ' + (_pl > 0 ? 'at your current weighted load' : 'from your strict test') + '.'),
+      SS('Incline DB Press / Pendlay Row', 3, 60, 'Incline DB Press', ld('Incline DB Press', '12', 'bench', 0.22, true), 'Pendlay Row', ld('Pendlay Row', '12', 'bench', 0.5),
+        'VOLUME. 60 s rest, keep moving.'),
+      afap('Hybrid D Finisher', 4, 45, [{name:'DB Thrusters (' + (est('squat', 0.1) || 15) + ' kg each)', reps:10, kg:true},{name:'Burpees', reps:10},{name:'Row (cal)', reps:12}],
+        '4 rounds for time, 45 s rest between.')
+    ]);
+    if(day === 11) return sess('Hybrid E \u2014 Deadlift + Push Press', 70, [
+      { name:'Deadlift', format:'percentage_sets', rest:180, sets:ramp('deadlift', [70, 80, 85, 85, 85], [3, 2, 2, 2, 2]),
+        note:'HIGH LOAD. Build to 3 heavy doubles at 85 %. Reset every rep. 3 min rest.' + estNote('deadlift') },
+      { name:'Push Press', format:'percentage_sets', rest:120, sets:flat('press', 4, 80, 4),
+        note:'Short dip, big drive, lock out overhead. Stop if the pec or shoulder complains. 2 min rest.' + estNote('press') },
+      SS('Front Squat / Chin-Up', 4, 120, 'Front Squat', ld('Front Squat', '5', 'squat', 0.65), 'Chin-Up', bwPull,
+        'Heavy pair. Chin-ups at bodyweight, 3 short of your max.'),
+      SS('Goblet Squat / Neutral-Grip DB Floor Press', 3, 60, 'Goblet Squat', ld('Goblet Squat', '15', 'squat', 0.2), 'Neutral-Grip DB Floor Press', ld('Neutral-Grip DB Floor Press', '12', 'bench', 0.25, true),
+        'VOLUME. Palms facing in on the press. 60 s rest.'),
+      afap('Hybrid E Finisher', 5, 30, [{name:'Farmers Carry (25 m, 30 kg each)', reps:1, kg:true},{name:'KB Swings (24 kg)', reps:12, kg:true},{name:'Assault Bike (cal)', reps:10}],
+        '5 rounds for time, 30 s rest.')
+    ]);
+    if(day === 12) return sess('Hybrid F \u2014 Power + Squat Volume', 70, [
+      { name:'Hang Power Clean', format:'percentage_sets', rest:150, sets:flat('clean', 5, 70, 3),
+        note:'From just above the knee. Fast elbows. 2.5 min rest.' + estNote('clean') },
+      { name:'Back Squat', format:'percentage_sets', rest:180, sets:ramp('squat', [70, 77.5, 82.5, 82.5, 82.5, 65, 65], [5, 3, 3, 3, 3, 8, 8]),
+        note:'HIGH LOAD then VOLUME: 3 \u00d7 3 at 82.5 %, then 2 back-off sets of 8 at 65 %. 3 min rest.' + estNote('squat') },
+      SS('Bench Press / Pendlay Row', 4, 90, 'Bench Press', ld('Bench Press', '6', 'bench', 0.725), 'Pendlay Row', ld('Pendlay Row', '6', 'bench', 0.6),
+        'Heavy pair. Bench close or medium grip only.'),
+      SS('DB Walking Lunge / Chin-Up', 3, 60, 'DB Walking Lunge', ld('DB Walking Lunge', '12 / leg', 'squat', 0.15, true), 'Chin-Up', bwPull,
+        'VOLUME. 60 s rest.'),
+      afap('Hybrid F Finisher', 3, 60, [{name:'KB Swings (24 kg)', reps:15, kg:true},{name:'Push-Ups', reps:15},{name:'Goblet Squats (24 kg)', reps:15, kg:true}],
+        '3 rounds for time, 60 s rest between.')
+    ]);
     if(day === 7) return sess('Hybrid A \u2014 Squat + Bench', 70, [
       { name:'Back Squat', format:'percentage_sets', rest:180, sets:ramp('squat', [70, 77.5, 82.5, 82.5, 82.5], [5, 3, 3, 3, 3]),
         note:'HIGH LOAD. Two build-up sets, then 3 \u00d7 3 at 82.5 %. 3 min rest.' + estNote('squat') },
@@ -9672,7 +9743,7 @@ window.draftReconcileCustoms = function(){
   var tries = 0;
   function tick(){
     tries++;
-    try { if(typeof currentSession !== 'undefined' && currentSession && currentSession.user && window.blabGetState && window.blabGetState()){ window.draftReconcileCustoms(); window._draftRepairSat7(); window._draftReschedule1109(); window._draftRepairWed11(); window._draftSeedNote1112(); window._draftReschedule1115(); window._draftCalf1118(); window._draftCarry1119(); window._draftPush1124(); window._draftRamp1202(); window._draftGrip1206(); window._draftWeek1214(); window._draftHybrid1222(); return; } } catch(_e){}
+    try { if(typeof currentSession !== 'undefined' && currentSession && currentSession.user && window.blabGetState && window.blabGetState()){ window.draftReconcileCustoms(); window._draftRepairSat7(); window._draftReschedule1109(); window._draftRepairWed11(); window._draftSeedNote1112(); window._draftReschedule1115(); window._draftCalf1118(); window._draftCarry1119(); window._draftPush1124(); window._draftRamp1202(); window._draftGrip1206(); window._draftWeek1214(); window._draftHybrid1222(); window._draftHybrid1229(); return; } } catch(_e){}
     if(tries < 40 && typeof setTimeout === 'function') setTimeout(tick, 3000);
   }
   if(typeof setTimeout === 'function') setTimeout(tick, 5000);

@@ -792,3 +792,8 @@ end of block 1 → "Easy spin 3 min" 2:58 with the block entry.
   `_draftHybrid1229` (Jon only, once, ≤ 2 Jan): removes pending optional days from 28 Dec; W10 D10 Tue 29, D11
   Thu 31, D12 Sat 2 Jan (eyebrow "NEW YEAR · HYBRID"). Archive after 2 Jan. Block 2 setup (3 Jan) still open in
   OPEN_ITEMS.
+- **v4.9.475 (29 Dec, mid-session) — Hybrid D bench note did not match its sets.** Jon: "today's bench loads don't
+  match in the session to the description". Note said "3 heavy doubles at 85 %"; sets held 2 (82.5 % × 2 was the
+  third double). My miss in v4.9.474. Bench now 70×5, 77.5×3, 82.5×2, 85×2 ×3; deadlift (E) note rewritten to name
+  its sets (it did hold 3). Notes now spell out every set; test HYBRIDNOTE counts the 85 % doubles against the note.
+  Told him in chat: follow the session weights, add a 3rd double at 85 % if it moved well.

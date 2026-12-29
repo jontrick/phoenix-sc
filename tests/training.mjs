@@ -7076,4 +7076,14 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
     assert.equal(app.blabGetSessionData(10, 10).exercises[2].movements[0].reps, '3 @ +12.5 kg', 'weighted pull-up at his load');
     assert.equal(app.draftDayLabel(10, 12), 'Hybrid F \u2014 Power + Squat Volume');
   });
+  test('HYBRIDNOTE: a hybrid heavy-lift note names the same sets the session holds (Jon, 29 Dec)', () => {
+    startDraft();
+    const st = read(KEY); st.draft.noTests = true; seed(KEY, st);
+    for (const [d, i] of [[10, 0], [11, 0]]) {
+      const e = app.blabGetSessionData(10, d).exercises[i];
+      const at85 = e.sets.filter((z) => z.pct === 85 && z.reps === 2).length;
+      assert.equal(at85, 3, e.name + ' holds 3 doubles at 85 %');
+      assert.ok(/3 doubles at 85 %/.test(e.note), e.note);
+    }
+  });
 }

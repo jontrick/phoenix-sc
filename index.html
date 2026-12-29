@@ -3557,7 +3557,7 @@ var sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{
 });
 
 // ====== VERSION / CACHE BUST ======
-var APP_VERSION='4.9.474';
+var APP_VERSION='4.9.475';
 // v4.9.453 — Jon 1 Dec: "Need to fix the fact sonnet version retired". The model was hard-coded as
 // claude-sonnet-4-5 in 9 places (coach, core / WOD builders, peptide + nutrition helpers); it is now
 // one constant, so the next retirement is a one-line change. Calls go through the phoenix-coach
@@ -9013,8 +9013,10 @@ window._draftGetSessionRaw = function(week, day, s, calf, calWeek){
     var pullTxt3 = _pl > 0 ? '3 @ +' + _pl + ' kg' : (_pm ? Math.max(3, _pm - 3) + ' (bodyweight)' : '5 (bodyweight)');
     var bwPull = (_pm ? Math.max(3, _pm - 3) : 5) + ' (bodyweight)';
     if(day === 10) return sess('Hybrid D \u2014 Bench + Pause Squat', 70, [
-      { name:'Bench Press', format:'percentage_sets', rest:180, sets:ramp('bench', [70, 77.5, 82.5, 85, 85], [5, 3, 2, 2, 2]),
-        note:'HIGH LOAD. Build to 3 heavy doubles at 85 %. Close or medium grip only. 3 min rest.' + estNote('bench') },
+      // v4.9.475 — Jon 29 Dec, mid-session: "today's bench loads don't match in the session to the description".
+      // The note said 3 doubles at 85 % over sets that held two. Sets now hold three; note names every set.
+      { name:'Bench Press', format:'percentage_sets', rest:180, sets:ramp('bench', [70, 77.5, 82.5, 85, 85, 85], [5, 3, 2, 2, 2, 2]),
+        note:'HIGH LOAD. 70 % \u00d7 5, 77.5 % \u00d7 3, 82.5 % \u00d7 2, then 3 doubles at 85 %. Close or medium grip only. 3 min rest.' + estNote('bench') },
       { name:'Pause Back Squat', format:'percentage_sets', rest:150, sets:flat('squat', 4, 72.5, 4),
         note:'2-second pause in the bottom, stay tight, drive up. 2.5 min rest.' + estNote('squat') },
       SS('Weighted Pull-Up / DB Reverse Lunge', 4, 90, 'Weighted Pull-Up', pullTxt3, 'DB Reverse Lunge', ld('DB Reverse Lunge', '8 / leg', 'squat', 0.15, true),
@@ -9026,7 +9028,7 @@ window._draftGetSessionRaw = function(week, day, s, calf, calWeek){
     ]);
     if(day === 11) return sess('Hybrid E \u2014 Deadlift + Push Press', 70, [
       { name:'Deadlift', format:'percentage_sets', rest:180, sets:ramp('deadlift', [70, 80, 85, 85, 85], [3, 2, 2, 2, 2]),
-        note:'HIGH LOAD. Build to 3 heavy doubles at 85 %. Reset every rep. 3 min rest.' + estNote('deadlift') },
+        note:'HIGH LOAD. 70 % \u00d7 3, 80 % \u00d7 2, then 3 doubles at 85 %. Reset every rep. 3 min rest.' + estNote('deadlift') },
       { name:'Push Press', format:'percentage_sets', rest:120, sets:flat('press', 4, 80, 4),
         note:'Short dip, big drive, lock out overhead. Stop if the pec or shoulder complains. 2 min rest.' + estNote('press') },
       SS('Front Squat / Chin-Up', 4, 120, 'Front Squat', ld('Front Squat', '5', 'squat', 0.65), 'Chin-Up', bwPull,

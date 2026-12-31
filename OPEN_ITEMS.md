@@ -837,3 +837,8 @@ than the exercise (#2), one PB slot for every circuit (#3), and the same shape a
   `draftStart` is run for block 2: it REPLACES `cal.sessions` with the new schedule — block 1's completed calendar
   entries would go (scores and records survive). Keep them, or archive them, first. Also carry over: the 15/15
   starting point (ramp), injury modes, the "ask the app" plan-change feature (6 Dec item). Owner: Training. Date: ???
+- **Training — Old-plan code removal (31 Dec, Jon: "remove anything that is residual ... remove the code now").**
+  v4.9.476 replaced the Draft content; still in index.html and to go to blab_archive.js: the one-off seeds
+  (`_draftRepairSat7` … `_draftHybrid1229`), calf mode, push-tests / extend / noTests / dropped / ramp1515, the
+  Adjust Plan push-tests UI, field / pitch drill code paths, the BLAB 12-week content + BLAB setup/return flows,
+  the old AI programme generator. Keep: guided runners, log sheet, injury modes, carry, engine. Owner: Training.

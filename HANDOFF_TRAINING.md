@@ -797,3 +797,26 @@ end of block 1 → "Easy spin 3 min" 2:58 with the block entry.
   third double). My miss in v4.9.474. Bench now 70×5, 77.5×3, 82.5×2, 85×2 ×3; deadlift (E) note rewritten to name
   its sets (it did hold 3). Notes now spell out every set; test HYBRIDNOTE counts the 85 % doubles against the note.
   Told him in chat: follow the session weights, add a 3rd double at 85 % if it moved well.
+
+## PHOENIX 2027 — the year plan (v4.9.476, 31 Dec 2026)
+Jon: "lets build this into the app day by day full year - remove anything that is residual from other plans/sessions
+then do this fully i want the first proper week to start monday 11th jan ... holding pattern ... from 4th - 10th".
+He chose: NO test week (week 2's top sets calibrate), the holding week BUILT, old plans' code REMOVED (now).
+Spec: Claude Doc "Jon — 2027 Training Year (Strength + Shred)" (claude.ai/artifact/E7QyabmyacUixEQ21AKvfs).
+- Runs under programme id 'draft' (state keys, records, engine kept). `_TRN_DRAFT_DESC` = Phoenix 2027, 7 days, 52 weeks.
+- Week 1 = Mon 4 Jan 2027 (holding: primary lift + a library WOD; Mon/Wed optional). Weeks 2–52 = the doc.
+  Day 1..7 = Mon..Sun (`_DRAFT_DAY_OFFSET` now 0..6). `yearSchedule()` = 355 entries, Fridays + holding Mon/Wed +
+  Christmas optional. Tests B/C/D: wk 26/39/50 Sat+Sun (lifts), Wed (gym power tests). No pitch work until < 100 kg.
+- `_yearSession(w, d, s)` builds every session. `_yearPhase(w)` → phase / block / week-in-block / global block (gb).
+  Main lifts per phase as the doc; accessories rotate by block (gb % 3); Monday library A/B/C by week in block;
+  Saturday finisher `_YEAR_FINISH[gb % 5]`; Wednesday core `_YEAR_CORE[gb % 6]`; stretch-goal extras on Sun/Sat.
+- Library sessions inside lift days: `ex.guidedSpec` = the PHX_LIB object → `draftGuidedBlock` → `_yearLibBlock`
+  (Start opens the overview; to-beat = last score). New PHX_LIB entry `wod-valkyrie-bike`.
+- Engine: `_DRAFT_LIFT_MAP` adds Bench Press / Back Squat / Deadlift / Power Clean (ratio 1). Weeks 2 and 13 are
+  CALIBRATION: the top set sets the max either way. `isTest` = the session carries a 1RM test.
+- `_year2027Start` (Jon only, once): finished old calendar entries → `cal.archive` (normaliser keeps it), unfinished
+  old customs dropped, the year written, maxes / records / pull load kept. The old one-off seed chain no longer runs.
+- Tests: 71 old-plan tests removed (their subject is gone); YEAR CAL / BUILD / RULES / LOADS / CALIB / LABELS /
+  HOLDING / CONDITIONING / LIBRARY / SWITCH added. Browser-proven: holding Tue (bench + Hammerfall card → overview),
+  week-2 Monday (Tartarus on the conditioning screen with its monitor-time instructions).
+- NEXT (same request): remove the old plans' code — see OPEN_ITEMS "Old-plan code removal".

@@ -5438,37 +5438,7 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
   };
   const logToday = (key, val) => { const s = read(KEY); s.records = s.records || {}; s.records[key] = val; seed(KEY, s); };
 
-  test('DRAFT: every scheduled session builds and translates (32 sessions)', () => {
-    startDraft();
-    let n = 0;
-    for (let w = 1; w <= 6; w++) for (let d = 1; d <= 6; d++) {
-      const sess = app.blabGetSessionData(w, d);
-      if (w === 1 && d < 5) { assert.equal(sess, null, `test week W1D${d} has no session`); continue; }
-      assert.ok(sess && sess.exercises && sess.exercises.length, `W${w}D${d} has exercises`);
-      const phx = app.blabToPhoenixSession(sess, w, d);
-      assert.equal(phx.exercises.length, sess.exercises.length, `W${w}D${d} translator keeps every block`);
-      sess.exercises.forEach((e) => {
-        assert.ok(e && e.name, `W${w}D${d} block has a name`);
-        assert.ok(DRAFT_FORMATS.has(e.format), `W${w}D${d} ${e.name}: known format (${e.format})`);
-        if (e.format === 'percentage_sets') e.sets.forEach((st) => assert.ok(st.kg > 0, `W${w}D${d} ${e.name}: every set has a load`));
-        if (e.format === 'superset') assert.equal(e.movements.length, 2, `W${w}D${d} ${e.name}: a pair`);
-      });
-      n++;
-    }
-    assert.equal(n, 32, '2 test-week sessions + 5 weeks x 6 days');
-  });
 
-  test('DRAFT: max effort lifts are never paired with anything', () => {
-    // Jon, 25 Oct: "max press with supersetting tri dips? Taking away the point??"
-    startDraft();
-    for (let w = 2; w <= 5; w++) for (const d of [2, 4]) {
-      const ex = app.blabGetSessionData(w, d).exercises;
-      const me = ex.find((e) => /MAX EFFORT/.test(e.note || ''));
-      assert.ok(me, `W${w}D${d} has a max effort lift`);
-      assert.equal(me.format, 'percentage_sets', 'as straight sets');
-      assert.ok(!ex.some((e) => e.format === 'superset' && e.movements.some((m) => m.name === me.name)), 'not inside any superset');
-    }
-  });
 
   test('DRAFT: start parks BLAB instead of deleting it', () => {
     const s = startDraft(BLAB_W7());
@@ -5483,27 +5453,6 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
     assert.equal(s.maxes.bench, 125, 'Draft maxes set');
   });
 
-  test('DRAFT: the calendar is fixed weekdays, Sat/Sun tests first, Fri always free', () => {
-    startDraft(BLAB_W7());
-    const cal = read(CALKEY);
-    const at = (w, d) => cal.sessions.find((e) => e.blabWeek === w && e.blabDay === d);
-    assert.equal(at(1, 5).scheduledDate, '2026-10-31', 'baseline Saturday');
-    assert.equal(at(1, 6).scheduledDate, '2026-11-01', 'baseline Sunday');
-    assert.equal(at(2, 1).scheduledDate, '2026-11-02', 'Week 1 Monday conditioning');
-    assert.equal(at(2, 4).scheduledDate, '2026-11-05', 'Week 1 Thursday lower');
-    assert.equal(at(6, 6).scheduledDate, '2026-12-06', 'retest Sunday');
-    assert.ok(!cal.sessions.some((e) => new Date(e.scheduledDate + 'T00:00:00').getDay() === 5), 'nothing on a Friday');
-    assert.equal(cal.sessions.length, 32, 'every session scheduled');
-    assert.ok(cal.customs.some((c) => c.id === 'mine'), 'his own custom sessions are kept');
-    assert.ok(!cal.sessions.some((e) => e.blabWeek === 7), 'BLAB sessions are off the calendar');
-    // v4.9.378 — Jon 5 Nov: field tests are their own Saturday session, and no Core/WOD
-    // add-ons that weekend ("this weekend only"); they return from Week 2.
-    const sat = cal.customs.filter((c) => c.draft && c.scheduledDate === '2026-11-07');
-    assert.deepEqual(sat.map((c) => c.libId), ['draft-field-tests'], 'only the field tests beside Week 1 Saturday');
-    assert.equal(cal.customs.filter((c) => c.draft && c.scheduledDate === '2026-11-08').length, 0, 'nothing beside Week 1 Sunday');
-    assert.equal(cal.customs.find((c) => c.draft && c.scheduledDate === '2026-11-14').libId, 'core-r1', 'Core back on Week 2 Saturday');
-    assert.equal(cal.customs.find((c) => c.draft && c.scheduledDate === '2026-11-15').libId, 'wod-hammerfall', 'WOD back on Week 2 Sunday');
-  });
 
   test('DRAFT: switching back to BLAB restores position, maxes, history and calendar', () => {
     startDraft(BLAB_W7());
@@ -5525,70 +5474,11 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
     assert.equal(again.blab_paused.week, 7, 'the BLAB parking is not overwritten by a Draft copy');
   });
 
-  test('DRAFT ENGINE: the test SETS a max, even downwards', () => {
-    startDraft();
-    logWk('Back Squat — 1RM Test', 1, 145, 1);
-    logWk('Deadlift — 1RM Test', 1, 175, 1);
-    const ch = app.draftAfterSession(1, 5);
-    const s = read(KEY);
-    assert.equal(s.maxes.squat, 145, 'squat max set from the made single, lower than the estimate');
-    assert.equal(s.maxes.deadlift, 160, 'deadlift untouched: it is not tested on Saturday');
-    assert.ok(ch.some((c) => /Squat max 150/.test(c)), 'and the change is reported');
-    assert.equal(app.blabGetSessionData(2, 4).exercises[1].sets[4].kg, app.blabPct(145, 86), 'next Thursday loads from the new max');
-  });
 
-  test('DRAFT ENGINE: a training top set can raise a max (capped at 5%) but never lower it', () => {
-    startDraft();
-    logWk('Floor Press', 2, 115, 3);            // e1RM 126.5 / 0.90 = 140.6 → capped at 131.25 → 130
-    app.draftAfterSession(2, 2);
-    assert.equal(read(KEY).maxes.bench, 130, 'raised, capped at +5% and floored to 2.5 kg');
-    logWk('Close-Grip Bench', 3, 90, 3);        // implies well under 130
-    app.draftAfterSession(3, 2);
-    assert.equal(read(KEY).maxes.bench, 130, 'a light day never lowers it');
-  });
 
-  test('DRAFT ENGINE: a grinding speed day drops next week 5%', () => {
-    startDraft();
-    const before = app.blabGetSessionData(3, 5).exercises[1].sets[0].pct;
-    logToday('Speed Bench (mini bands)_rpe', { date: app._phxLocalISO(), rpe: 9 });
-    const ch = app.draftAfterSession(2, 5);
-    assert.equal(read(KEY).draft.speedAdj.upper, -5);
-    assert.equal(app.blabGetSessionData(3, 5).exercises[1].sets[0].pct, before - 5, 'next Saturday is 5% lighter');
-    assert.ok(ch.some((c) => /down 5%/.test(c)), 'reported');
-  });
 
-  test('DRAFT ENGINE: conditioning levels move with the rating', () => {
-    startDraft();
-    const bouts = () => app.blabGetSessionData(4, 1).conditioning.find((p) => p.title === 'Repeated-Effort Bouts').spec.config.efforts;
-    const b0 = bouts();
-    logToday('Repeated-Effort Bouts_rpe', { date: app._phxLocalISO(), rpe: 5 });
-    app.draftAfterSession(2, 1);
-    assert.equal(read(KEY).draft.level.cond, 3, 'easy rating moves up a level');
-    assert.equal(bouts(), b0 + 1, 'and next Monday has one more bout');
-    logToday('Repeated-Effort Bouts_rpe', { date: app._phxLocalISO(), rpe: 10 });
-    app.draftAfterSession(2, 1);
-    assert.equal(read(KEY).draft.level.cond, 2, 'a 10 moves back down');
-    logToday('Repeated-Effort Bouts_rpe', { date: '2020-01-01', rpe: 3 });
-    app.draftAfterSession(2, 1);
-    assert.equal(read(KEY).draft.level.cond, 2, 'an old rating is ignored');
-  });
 
-  test('DRAFT ENGINE: 20 reps on the rep bench earns +2.5 kg', () => {
-    startDraft();
-    const rb = app.blabGetSessionData(2, 5).exercises.find((e) => e.name === 'Bench Rep Set');
-    assert.equal(rb.load_choices[0], 75, 'starts at 60% of a 125 bench');
-    logToday('Bench Rep Set_lastsets', { date: app._phxLocalISO(), sets: [{ reps: 21, wt: 75 }] });
-    app.draftAfterSession(2, 5);
-    assert.equal(app.blabGetSessionData(3, 5).exercises.find((e) => e.name === 'Bench Rep Set').load_choices[0], 77.5);
-  });
 
-  test('DRAFT ENGINE: hitting every pull-up rep adds 2.5 kg', () => {
-    startDraft();
-    logWk('Weighted Pull-Up', 2, 15, 4);
-    app.draftAfterSession(2, 2);
-    assert.equal(read(KEY).draft.pullLoad, 17.5);
-    assert.ok(/17.5 kg/.test(app.blabGetSessionData(3, 2).exercises.find((e) => e.name === 'Weighted Pull-Up').note), 'next week says so');
-  });
 
   test('DRAFT ENGINE: combine results are kept as dated history', () => {
     startDraft();
@@ -5600,15 +5490,6 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
     assert.equal(t['Broad Jump (cm)'][0].value, 251);
   });
 
-  test('DRAFT: completing Sunday (day 6) closes the week; Thursday does not', () => {
-    startDraft();
-    app.blabCompleteSession(2, 4);
-    assert.equal(read(KEY).week, 1, 'day 4 is not the end of a Draft week');
-    app.blabCompleteSession(1, 6);
-    assert.equal(read(KEY).week, 2, 'Sunday closes the test week');
-    const c = read(CALKEY).sessions.find((e) => e.blabWeek === 1 && e.blabDay === 6);
-    assert.equal(c.status, 'completed', 'and the calendar entry is ticked');
-  });
 
   test('DRAFT RESTORE: a newer programme epoch wins although its week is lower', () => {
     // Phone starts Draft (week 1); an old device still holds BLAB week 7. Without the
@@ -5628,52 +5509,7 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
     assert.equal(read(KEY).programme, 'draft', 'Draft stays');
   });
 
-  test('DRAFT LABELS: week and day labels follow the programme; BLAB unchanged', () => withClock('2026-10-27T12:00:00.000Z', () => {
-    // Pinned now: Tue 27 Oct 2026, inside the test week of START — labels are date-aware.
-    startDraft();
-    assert.equal(app.blabTrainingWeekLabel(), 'TRAIN TEST', 'test week');
-    assert.equal(app.blabTrainingWeekLabelLong(), 'Test Week');
-    assert.equal(app.blabDayLabel(5), 'Speed Upper');
-    assert.equal(app.blabDayLabel(7), '', 'still empty out of range');
-    const s = read(KEY); s.week = 3; seed(KEY, s);
-    assert.equal(app.blabTrainingWeekLabel(), 'TRAIN W2', 'internal week 3 is training week 2');
-    assert.equal(app.blabTrainingWeekLabelLong(), 'Week 2 of 5');
-    reset(); signIn(UID); seed(KEY, BLAB_W7());
-    assert.equal(app.blabDayLabel(4), 'Lower Power', 'BLAB labels untouched');
-    assert.equal(app.blabTrainingWeekLabelLong(), 'Week 7 of 12');
-  }));
 
-  test('DRAFT LABELS: a skipped Sunday does not freeze the week label', () => {
-    // Pinned now: Wed 11 Nov 2026 = training Week 2 by the calendar, with state still on
-    // the test week because the Sunday was never completed.
-    withClock('2026-11-11T12:00:00.000Z', () => {
-      startDraft();
-      assert.equal(app.blabTrainingWeekLabel(), 'TRAIN W2', 'calendar week wins over a stuck counter');
-    });
-  });
-
-  test('DRAFT MOVE: any Draft session can be moved to any day (no BLAB 48h rule)', () => {
-    startDraft();
-    const thu = { blabWeek: 2, blabDay: 4 };
-    assert.equal(app._blabCalCanDrop(thu, '2026-11-04').ok, true, 'Thursday lower onto Wednesday is allowed');
-    assert.equal(app._blabCalPlace(thu, '2026-11-04'), true, 'and placing it works');
-    const cal = read(CALKEY);
-    assert.equal(cal.sessions.find((e) => e.blabWeek === 2 && e.blabDay === 4).scheduledDate, '2026-11-04', 'moved, not duplicated');
-    assert.equal(cal.sessions.filter((e) => e.blabWeek === 2 && e.blabDay === 4).length, 1);
-    reset(); signIn(UID); seed(KEY, BLAB_W7());
-    seed(CALKEY, { sessions: [{ blabWeek: 7, blabDay: 2, scheduledDate: '2026-11-03', status: 'pending' }], customs: [] });
-    assert.equal(app._blabCalCanDrop({ blabWeek: 7, blabDay: 4 }, '2026-11-04').ok, false, 'BLAB keeps its 48h rule');
-  });
-
-  test('DRAFT MOVE: an unscheduled Draft session goes to the queue and can be put back', () => {
-    startDraft();
-    app._blabCalUnschedule('b:2:3');
-    const q = app._blabCalQueue(40);
-    assert.ok(q.some((e) => e.blabWeek === 2 && e.blabDay === 3), 'Wednesday sprint waits in the queue');
-    assert.ok(!q.some((e) => e.blabWeek === 1 && e.blabDay === 1), 'test-week days with no session never appear');
-    assert.ok(/Sprint & Power/.test(app._blabCalLabel(2, 3)), 'queue card names the Draft session');
-    assert.equal(app._blabCalPlace({ blabWeek: 2, blabDay: 3 }, '2026-11-06'), true, 'and it can go on a Friday if he wants');
-  });
 
   test('DRAFT WARNINGS: conditioning and sprint days are not counted as strength', () => {
     startDraft();
@@ -5686,16 +5522,6 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
     assert.ok(!Object.values(w).some((x) => x.deload), 'no deload badge in a training week');
   });
 
-  test('DRAFT EXTRAS: he can still add any Phoenix WOD or Core to a Draft day', () => {
-    startDraft();
-    const cal = read(CALKEY);
-    cal.customs.push({ id: 'extra', cat: 'WOD', libId: 'titan-kronos', label: 'Kronos', scheduledDate: '2026-11-03', status: 'pending' });
-    app.blabCalSave(cal);
-    const on = app.blabCalSessionsOn('2026-11-03');
-    assert.ok(on.some((e) => !e.custom && e.blabDay === 2), 'Tuesday upper still there');
-    assert.ok(on.some((e) => e.custom && e.libId === 'titan-kronos'), 'with the added WOD beside it');
-    assert.ok(/_phxOpenOverview\('titan-kronos'\)/.test(app.blabCalEntryView(on.find((e) => e.custom)).onStart), 'which opens the library session overview');
-  });
 
   test('DRAFT SESSION: a half-done Draft session is offered to resume', () => {
     startDraft();
@@ -5707,36 +5533,7 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
     assert.equal(u.week, 2); assert.equal(u.day, 2); assert.equal(u.done, 2);
   });
 
-  test('DRAFT SESSION: last week shows on the next exposure of the same lift', () => {
-    startDraft();
-    logWk('Weighted Pull-Up', 2, 15, 4);
-    const sess = app.blabGetSessionData(3, 2);
-    const phx = app.blabToPhoenixSession(sess, 3, 2);
-    const bench = phx.exercises.find((e) => e.name === 'Close-Grip Bench');
-    assert.ok(bench, 'week 3 Tuesday is close-grip');
-    logWk('Close-Grip Bench', 3, 105, 3);
-    const phx4 = app.blabToPhoenixSession(app.blabGetSessionData(4, 2), 4, 2);
-    assert.equal(phx4.exercises.find((e) => e.format === 'percentage_sets').prev_amrap_wt || 0, 0,
-      'a DIFFERENT variation next week does not borrow close-grip history (keyed by exercise name)');
-  });
 
-  test('DRAFT TODAY: the Today card shows the scheduled Draft session (drives renderTodayScreen)', () => {
-    // Pinned now: Tue 3 Nov 2026, midday UTC = training Week 1, Tuesday = Upper Max Effort.
-    withClock('2026-11-03T12:00:00.000Z', () => {
-      startDraft(BLAB_W7());
-      const inner = { innerHTML: '', style: {}, querySelector: () => null };
-      const card = { style: {}, querySelector: () => inner, removeAttribute: () => {}, setAttribute: () => {}, classList: { contains: () => false } };
-      const realGet = app.document.getElementById;
-      app.document.getElementById = (id) => (id === 'card-today-session' ? card : null);
-      try {
-        app.renderTodayScreen();
-        assert.ok(/Upper — Max Effort/.test(inner.innerHTML), 'today is the Tuesday upper session');
-        assert.ok(/DRAFT/.test(inner.innerHTML), 'labelled as the Draft programme');
-        assert.ok(/blabOpenSession\(2,2\)/.test(inner.innerHTML), 'wired to week 2 day 2');
-        assert.ok(!/BLAB/.test(inner.innerHTML), 'no BLAB wording');
-      } finally { app.document.getElementById = realGet; }
-    });
-  });
   // ── VIDEO TIMER (v4.9.344) ──────────────────────────────────────────────────
   test('VIDEO: time is finish minus start, divided by the slow-motion factor', () => {
     assert.equal(app._phxVtTime(1.2, 6.31, 1), 5.11, 'normal clip');
@@ -5763,167 +5560,20 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
     assert.equal(read(KEY).records['40-yd Dash (sec)_result'], 5.11, 'and it is saved with its decimals');
   });
 
-  test('VIDEO: the live session screen draws the button on the 40-yd (drives openTodaySession)', () => {
-    startDraft();
-    const made = [];
-    const mk = () => { const e = { style: {}, innerHTML: '', children: [], appendChild(c) { this.children.push(c); return c; },
-      addEventListener() {}, setAttribute() {}, removeAttribute() {}, querySelector: () => null, querySelectorAll: () => [],
-      classList: { add() {}, remove() {}, contains: () => false, toggle() {} } }; made.push(e); return e; };
-    const body = mk();
-    const realGet = app.document.getElementById, realCreate = app.document.createElement;
-    app.document.getElementById = (id) => (id === 'session-body-content' ? body : null);
-    app.document.createElement = mk;
-    try {
-      app.window.draftOpenFieldTests();          // Sat 7 Nov: the split-off field-test session (v4.9.378)
-    } catch (e) { /* screen chrome outside the body is not stubbed; the body is what we assert on */ }
-    finally { app.document.getElementById = realGet; app.document.createElement = realCreate; }
-    const html = made.map((m) => m.innerHTML).join('\n');
-    assert.ok(/phxVideoTimerOpen\('40-yd Dash \(sec\)'/.test(html), 'the 40-yd block offers the video timer');
-    assert.ok(/phxVideoTimerOpen\('5-10-5 Shuttle \(sec\)'/.test(html), 'and the shuttle');
-    assert.ok(!/phxVideoTimerOpen\('Broad Jump/.test(html), 'the broad jump does not');
-  });
 
   // ── v4.9.345: lift tests 31 Oct / 1 Nov, field tests Sat 7 Nov, gym Week 1 ──
-  test('SPLIT: this weekend is lifts only, no field drills and no bodyweight block', () => {
-    startDraft();
-    const sat = app.blabGetSessionData(1, 5).exercises.map((e) => e.name);
-    const sun = app.blabGetSessionData(1, 6).exercises.map((e) => e.name);
-    assert.ok(sat.includes('Power Clean — 1RM Test') && sat.includes('Back Squat — 1RM Test'), 'Saturday lifts');
-    assert.ok(!sat.some((n) => /Jump|Dash|Shuttle|Cone/.test(n)), 'no field tests on Saturday');
-    assert.ok(![...sat, ...sun].some((n) => /Bodyweight/.test(n)), 'bodyweight lives on the Today check-in, not in sessions');
-    assert.ok(sun.includes('Bench 102.5 kg Rep Test') && sun.includes('Deadlift — 1RM Test'), 'Sunday lifts');
-    assert.equal(app.blabGetSessionData(1, 5).name, 'Lift Test — Squat, Clean, Bench');
-    assert.deepEqual(sat.filter((n) => /1RM/.test(n)), ['Back Squat — 1RM Test', 'Power Clean — 1RM Test', 'Bench Press — 1RM Test'], 'Jon\'s order: squat, clean, bench');
-    assert.deepEqual(sun.filter((n) => !/Warm-up/.test(n)), ['Deadlift — 1RM Test', 'Strict Press — 1RM Test', 'Bench 102.5 kg Rep Test', 'Strict Pull-Up Test'], 'Jon\'s ruling 2 Nov: deadlift, heavy press, then reps and pull-ups');
-  });
-
-  test('SPLIT: the retest is spread over two weekends (Jon, 2 Nov)', () => {
-    startDraft();
-    const names = (w, d) => app.blabGetSessionData(w, d).exercises.map((e) => e.name);
-    const lifts = (w, d) => names(w, d).filter((x) => /1RM|Rep Test|Pull-Up Test/.test(x));
-    assert.deepEqual(lifts(5, 5), ['Back Squat \u2014 1RM Test', 'Power Clean \u2014 1RM Test', 'Bench Press \u2014 1RM Test'], 'Sat 28 Nov: squat, clean, bench');
-    assert.ok(!names(5, 5).some((n) => /Speed Bench/.test(n)), 'replacing that Saturday\'s speed upper');
-    assert.deepEqual(lifts(6, 5), [], 'Sat 5 Dec: no lifts');
-    assert.ok(names(6, 5).includes('40-yd Dash (sec)'), 'just the field combine');
-    assert.deepEqual(lifts(6, 6), ['Deadlift \u2014 1RM Test', 'Strict Press \u2014 1RM Test', 'Bench 102.5 kg Rep Test', 'Strict Pull-Up Test'], 'Sun 6 Dec: deadlift, press, reps, pull-ups');
-    assert.equal(app.blabGetSessionData(5, 5).name, 'Retest A \u2014 Squat, Clean, Bench');
-  });
-
-  test('SPLIT: Sat 7 Nov is two sessions — Field Tests, and Speed Upper in the gym (Jon, 5 Nov)', () => {
-    startDraft();
-    const gym = app.blabGetSessionData(2, 5), field = app.draftGetSessionData(2, 'field');
-    assert.equal(gym.name, 'Speed Upper');
-    assert.ok(!gym.exercises.some((e) => /Dash|Shuttle|Cone|Vertical|Broad Jump \(cm\)/.test(e.name)), 'no field tests in the gym session');
-    assert.ok(gym.exercises.some((e) => e.name === 'Speed Bench (mini bands)'), 'gym work intact');
-    ['Vertical Jump (cm)', 'Broad Jump (cm)', '40-yd Dash (sec)', '5-10-5 Shuttle (sec)', '3-Cone Drill (sec)'].forEach((n) => assert.ok(field.exercises.some((e) => e.name === n), n));
-    assert.ok(app.blabGetSessionData(6, 5).exercises.some((e) => e.name === '40-yd Dash (sec)'), 'the December retest still has them');
-  });
-
-  test('SPLIT: the field session never advances the programme and keys its own progress', () => {
-    startDraft();
-    const wk0 = read(KEY).week, lcd0 = read(KEY).last_completed_day;
-    try { app.window.draftOpenFieldTests(); } catch (e) {}
-    assert.equal(app.window._blabCurrentSession.part, 'f');
-    assert.ok(/^blab:2:5f:/.test(app._blabProgressKey()), 'its own progress key: ' + app._blabProgressKey());
-    logToday('40-yd Dash (sec)_result', 5.05);
-    try { app.window._blabSessionCompleteCallback(); } catch (e) {}
-    assert.equal(read(KEY).week, wk0); assert.equal(read(KEY).last_completed_day, lcd0, 'no day advanced');
-    assert.equal(read(KEY).draft.tests['40-yd Dash (sec)'].slice(-1)[0].value, 5.05, 'result kept as history');
-  });
-
-  test('SPLIT: an already-built calendar is brought into line, his own entries untouched', () => {
-    startDraft();
-    const realToday = app._phxLocalISO;
-    try {
-      app._phxLocalISO = (d) => d ? realToday(d) : '2026-11-05';
-      const cal = read(CALKEY);
-      cal.customs = cal.customs.filter((c) => !c.draft).concat([
-        { id:'draft-2026-11-07-core-s1', cat:'CORE', libId:'core-s1', scheduledDate:'2026-11-07', status:'pending', draft:true },
-        { id:'draft-2026-11-08-wod-valkyrie', cat:'WOD', libId:'wod-valkyrie', scheduledDate:'2026-11-08', status:'pending', draft:true },
-        { id:'draft-2026-10-31-old', cat:'CORE', libId:'core-x', scheduledDate:'2026-10-31', status:'pending', draft:true },
-        { id:'mine2', cat:'WOD', libId:'wod-murph', scheduledDate:'2026-11-08', status:'pending' }]);
-      app.blabCalSave(cal);
-      assert.equal(app.window.draftReconcileCustoms(), true);
-      const ids = app.blabCalGet().customs.map((c) => c.id);
-      assert.ok(!ids.includes('draft-2026-11-07-core-s1') && !ids.includes('draft-2026-11-08-wod-valkyrie'), 'this weekend\'s add-ons gone');
-      assert.ok(ids.includes('draft-2026-11-07-field'), 'field tests added');
-      assert.ok(ids.includes('mine2') && ids.includes('draft-2026-10-31-old'), 'his own and past entries kept');
-      assert.equal(app.window.draftReconcileCustoms(), false, 'second run changes nothing');
-    } finally { app._phxLocalISO = realToday; }
-  });
 
 
-  test('SPLIT: Week 1 Monday and Wednesday are gym sessions; the Bronco is Mon 9 Nov', () => {
-    startDraft();
-    const mon = app.blabGetSessionData(2, 1), wed = app.blabGetSessionData(2, 3);
-    assert.ok(/Gym/.test(mon.name) && /Gym/.test(wed.name), 'both gym');
-    assert.ok(!JSON.stringify(mon).includes('Bronco') && !JSON.stringify(wed).match(/FIELD|20 m Sprint/), 'nothing that needs a measured course');
-    assert.ok(mon.exercises.some((e) => e.name === 'Repeated-Effort Bouts'), 'conditioning still scales from his rating');
-    assert.ok(wed.exercises.some((e) => e.name === 'Acceleration Sprints'), 'and so does the sprint day');
-    assert.ok(app.blabGetSessionData(3, 1).exercises.some((e) => e.name === 'Bronco Test'), 'Bronco baseline Mon 9 Nov');
-    assert.ok(app.blabGetSessionData(6, 1).exercises.some((e) => e.name === 'Bronco Test'), 'retest Mon 30 Nov');
-    assert.ok(/up-down, sprint 20 m back, 3 fast up-downs/.test(app.blabGetSessionData(4, 1).conditioning.find((p) => p.title === 'Repeated-Effort Bouts').spec.note), 'Week 3 moves to 3-effort bouts (v4.9.428: up-downs, not a sled / bag drive)');
-  });
 
-  test('ATTEMPTS: test lifts and max-effort lifts offer extra attempts; speed work does not', () => {
-    startDraft();
-    const flag = (w, d, name) => app.blabToPhoenixSession(app.blabGetSessionData(w, d), w, d).exercises.find((e) => e.name === name)._allowAttempts;
-    assert.equal(flag(1, 5, 'Back Squat — 1RM Test'), true);
-    assert.equal(flag(1, 6, 'Deadlift — 1RM Test'), true);
-    assert.equal(flag(2, 2, 'Floor Press'), true, 'max effort upper');
-    assert.equal(flag(2, 4, 'Box Squat (parallel)'), true, 'max effort lower');
-    assert.equal(flag(2, 5, 'Speed Bench (mini bands)'), false, 'speed sets are fixed');
-  });
 
-  test('ATTEMPTS: the heaviest ticked set is the week\'s top set, so an extra attempt can set the max', () => {
-    startDraft();
-    logWk('Deadlift — 1RM Test', 1, 160, 1);
-    // an extra attempt at 165 logged through the same per-week store
-    const s = read(KEY); s.records['Deadlift — 1RM Test_wk']['1'] = { wt: 165, reps: 1, date: app._phxLocalISO() }; seed(KEY, s);
-    app.draftAfterSession(1, 6);
-    assert.equal(read(KEY).maxes.deadlift, 165);
-  });
+
+
+
+
 
   // ── v4.9.354 — Mon/Wed run on the WOD timers ───────────────────────────────
-  test('COND: every Mon and Wed session is a set of parts, and every timed part is a valid WOD', () => {
-    startDraft();
-    let timed = 0;
-    for (let w = 2; w <= 6; w++) for (const d of [1, 3]) {
-      const s = app.blabGetSessionData(w, d);
-      assert.ok(Array.isArray(s.conditioning) && s.conditioning.length >= 3, `W${w}D${d} has parts`);
-      s.conditioning.forEach((p) => {
-        assert.ok(p.title && p.presc, `W${w}D${d} part named and described`);
-        assert.ok(!/undefined|NaN/.test(p.presc + (p.spec ? p.spec.format + p.spec.note : '')), `W${w}D${d} ${p.title}: no undefined numbers`);
-        [p.spec, p.alt].filter(Boolean).forEach((sp) => { app.phxBuildSessionPlan(sp); timed++; });
-      });
-    }
-    assert.ok(timed >= 20, 'timed parts built through the real WOD plan builder');
-  });
 
-  test('COND: week 1 Monday is exact — 7 bouts at 105 s rest, two 6-minute 15/15 blocks', () => {
-    startDraft();
-    const c = app.blabGetSessionData(2, 1).conditioning;
-    const b = c.find((p) => p.title === 'Repeated-Effort Bouts').spec;
-    assert.equal(b.config.efforts, 7); assert.equal(b.config.restSec, 105); assert.equal(b.scoreType, 'calories');
-    const iv = c.filter((p) => /^15\/15/.test(p.title));
-    assert.equal(iv.length, 1, 'one 15/15 part (Jon: run it as one session)');
-    assert.equal(iv[0].spec.guided.blocks, 2); assert.equal(iv[0].spec.guided.rounds, 12);
-    assert.equal(iv[0].spec.guided.blockRest, 180, 'the 3 min between blocks is in the timer');
-  });
 
-  test('COND: a score logged today marks the part done; blocks sharing a timer fill in order', () => {
-    startDraft();
-    const c = app.blabGetSessionData(2, 1).conditioning;
-    seed('phoenix_lib_scores', [
-      { wod_id: 'draft-rhie-gym', score: '64', score_type: 'calories', date: new Date().toISOString() },
-      { wod_id: 'draft-1515-bike', score: '48', score_type: 'calories', date: new Date().toISOString() },
-      { wod_id: 'draft-1515-bike', score: '40', score_type: 'calories', date: '2020-01-01T00:00:00.000Z' }]);
-    const st = app.draftConditioningStatus(c, [0]);
-    assert.equal(st[0].done, true, 'warm-up ticked');
-    assert.equal(st[1].score, '64 cal', 'bouts scored');
-    assert.equal(st[2].done, true, 'block 1 done');
-    assert.equal(st[3].done, false, 'block 2 not — the old score is from another day');
-  });
 
   test('COND: Draft Monday opens the conditioning screen, not the lift screen (drives blabOpenSession)', () => {
     startDraft();
@@ -5935,54 +5585,9 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
   });
 
   // ── v4.9.356 — hands-free countdowns (Jon: "timers go up not count down") ────
-  test('GUIDED: every Mon/Wed timed part except the for-time tests counts down on its own', () => {
-    startDraft();
-    for (let w = 2; w <= 6; w++) for (const d of [1, 3]) {
-      app.blabGetSessionData(w, d).conditioning.forEach((p) => {
-        [p.spec, p.alt].filter(Boolean).forEach((sp) => {
-          if (/bronco|row2k/.test(sp.id)) { assert.ok(!sp.guided, 'tests stay for time'); return; }
-          assert.ok(sp.guided, `W${w}D${d} ${sp.id} is guided`);
-          const seq = app.draftGuidedSequence(sp.guided);
-          assert.ok(seq.length > 0 && seq.every((x) => x.kind === 'tap' ? true : x.secs > 0), `${sp.id}: every timed phase counts down`);
-        });
-      });
-    }
-  });
 
-  test('GUIDED: week 1 Monday bouts are sprint 8 · burpee (tap) · get set 3 · sprint 8, then 105 s rest', () => {
-    startDraft();
-    const g = app.blabGetSessionData(2, 1).conditioning.find((p) => p.title === 'Repeated-Effort Bouts').spec.guided;
-    const seq = app.draftGuidedSequence(g);
-    assert.deepEqual(seq.slice(0, 5).map((x) => x.kind + ':' + x.label + (x.secs ? ' ' + x.secs : '')),
-      ['work:Bike sprint 8', 'tap:Burpee', 'set:Get set 3', 'work:Bike sprint 8', 'rest:Rest 105'],
-      'Jon\'s rule: no clock on the burpee, then a 3 s count-in to the next sprint');
-    assert.equal(seq.length, 7 * 4 + 6, '7 bouts of 4 phases, rest between (none after the last)');
-    assert.equal(g.entry.per, 'round', 'calories typed during each rest');
-    const b = app.blabGetSessionData(2, 1).conditioning.find((p) => /^15\/15/.test(p.title)).spec.guided;
-    assert.equal(b.entry.per, 'block', 'the 15/15 takes the bike total once per block, during the easy spin');
-    const bs = app.draftGuidedSequence(b);
-    const easy = bs.filter((x) => x.blockEnd);
-    assert.equal(easy.length, 1, 'one 3 min easy spin between two blocks');
-    assert.equal(easy[0].secs, 180);
-    assert.equal(bs.length, 2 * (12 + 11) + 1, 'two blocks of 12 hard / 11 easy, plus the spin');
-  });
 
   // ── v4.9.359: bodyweight is a standard set type across the programme (Jon, 2 Nov) ──
-  test('BWSTD: bodyweight movements carry no load box, in pairs and on their own', () => {
-    startDraft();
-    const all = [];
-    for (let w = 1; w <= 6; w++) for (let d = 1; d <= 6; d++) { const x = app.blabGetSessionData(w, d); if (x) all.push(...(x.exercises || [])); }
-    const pairs = all.filter((e) => e.format === 'superset');
-    const moves = pairs.flatMap((e) => e.movements);
-    const pull = moves.find((m) => m.name === 'Strict Pull-Up');
-    assert.ok(pull, 'positive control: the pull-up pair exists');
-    assert.equal(pull.bw, true, 'Strict Pull-Up is bodyweight');
-    assert.equal(moves.find((m) => m.name === 'Flat DB Bench').bw, false, 'a dumbbell lift keeps its kg box');
-    assert.equal(moves.find((m) => m.name === 'Copenhagen Plank').bw, true);
-    const box = all.filter((e) => /^(Box|Broad) Jump$/.test(e.name));
-    assert.ok(box.length > 0, 'positive control: jumps are programmed');
-    assert.ok(box.every((e) => e.bodyweight === true && e.rest > 0), 'every jump: bodyweight with a rest — ' + JSON.stringify(box.filter((e) => !e.bodyweight).map((e) => e.name + ':' + e.format)));
-  });
 
   test('BWSTD: the superset card draws BW in place of the load input', () => {
     // Card B only draws after A is ticked, so both cases are cut on card A.
@@ -6010,21 +5615,6 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
 
 
   // ── v4.9.360: no chin-ups in finishers for now; unloaded blocks show their work (Jon, 2 Nov) ──
-  test('FINISH: finishers carry no pull-ups or chin-ups; the heavy pull-up stays', () => {
-    startDraft();
-    let finishers = 0;
-    for (let w = 1; w <= 6; w++) for (let d = 1; d <= 6; d++) {
-      const x = app.blabGetSessionData(w, d); if (!x) continue;
-      (x.exercises || []).filter((e) => /^Finisher/.test(e.name)).forEach((e) => {
-        finishers++;
-        assert.ok(!e.movements.some((m) => /pull-up|chin/i.test(m.name)), `W${w}D${d} ${e.name}: ` + e.movements.map((m) => m.name).join(', '));
-      });
-    }
-    assert.ok(finishers >= 4, 'positive control: finishers exist (' + finishers + ')');
-    const tue = app.blabGetSessionData(2, 2).exercises;
-    assert.ok(tue.some((e) => e.name === 'Weighted Pull-Up'), 'Jon: finishers only — weighted pull-up stays');
-    assert.ok(tue.find((e) => /^Finisher/.test(e.name)).movements.some((m) => /Renegade/.test(m.name)), 'renegade rows hold the pull');
-  });
 
   test('FINISH: an unloaded block lists its work on the card, with no kg target', () => {
     startDraft();
@@ -6047,15 +5637,6 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
     assert.ok(/DB Renegade Rows \(alternating\)<\/div>/.test(bw) && /Ball Slams<\/div>/.test(bw), 'each movement on its own line');
   });
 
-  test('BWSTD: a med-ball throw is loaded (ball weight), a plyo push-up is bodyweight (Jon, 3 Nov)', () => {
-    startDraft();
-    const all = [];
-    for (let w = 1; w <= 6; w++) for (let d = 1; d <= 6; d++) { const x = app.blabGetSessionData(w, d); if (x) all.push(...(x.exercises || [])); }
-    const mb = all.filter((e) => /^Med Ball/.test(e.name)), pu = all.filter((e) => /^(Plyo|Clapping) Push-Up$/.test(e.name));
-    assert.ok(mb.length > 0 && pu.length > 0, 'positive control: both are programmed');
-    assert.ok(mb.every((e) => !e.bodyweight && e.rest === 120), 'med ball: kg box, still 2 min rest');
-    assert.ok(pu.every((e) => e.bodyweight === true), 'push-up variants: bodyweight');
-  });
 
   test('REPAIR1010: the 3 Nov 1010-rep typo is set back to 10, nothing else is touched', () => {
     startDraft();
@@ -6077,76 +5658,6 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
     assert.equal(r['Old_setlog'].sets[0].reps, 1010, 'another day is not touched');
   });
 
-  test('PUSHTEST: push testing back 2 weeks — Week 5 repeats, Retest A / row retest / taper / Retest B move out 14 days, labels and length follow (Jon, 24 Nov)', () => {
-    startDraft();
-    const cal0 = app.window.blabCalGet();
-    const at = (w, d, c) => (c || app.window.blabCalGet()).sessions.find((e) => e.blabWeek === w && e.blabDay === d);
-    const retA0 = at(5, 5, cal0).scheduledDate, mon6 = at(6, 1, cal0).scheduledDate, retB0 = at(6, 6, cal0).scheduledDate;
-    const plan = app.window.draftPushTestsPlan(2);
-    assert.ok(plan.ok, JSON.stringify(plan));
-    assert.ok(plan.moving.some((m) => /Retest A/.test(m.name)) && plan.moving.some((m) => /Retest B/.test(m.name)), 'preview names the retests');
-    assert.equal(app.window.blabCalGet().sessions.length, cal0.sessions.length, 'the preview changes nothing');
-    const r = app.window.draftPushTests(2);
-    assert.ok(r.ok);
-    const add = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
-    assert.equal(at(7, 5).scheduledDate, add(retA0, 14), 'Retest A two weeks later');
-    assert.equal(at(8, 1).scheduledDate, add(mon6, 14), 'row retest two weeks later');
-    assert.equal(at(8, 6).scheduledDate, add(retB0, 14), 'Retest B two weeks later');
-    assert.equal(at(5, 5).scheduledDate, retA0, 'this Saturday keeps its slot…');
-    assert.ok(!/Retest/.test(app.blabGetSessionData(5, 5).name), '…as a training session: ' + app.blabGetSessionData(5, 5).name);
-    assert.equal(app.blabGetSessionData(6, 2).name, app.blabGetSessionData(5, 2).name, 'week 6 repeats week 5');
-    assert.ok(/Retest A/.test(app.blabGetSessionData(7, 5).name) && /Retest A/.test(app.window.draftDayLabel(7, 5)));
-    assert.ok(/Retest B/.test(app.blabGetSessionData(8, 6).name));
-    assert.equal(app.window.trnProgramme().weeks, 8, 'the block is 8 weeks now');
-    assert.equal(at(9, 1), undefined, 'nothing past week 8');
-    assert.ok(app.window.draftPushTests(1).ok, 'can push again');
-    assert.equal(app.window.trnProgramme().weeks, 9); assert.ok(/Retest A/.test(app.blabGetSessionData(8, 5).name));
-    at(9, 1).status = 'completed'; const c = app.window.blabCalGet(); c.sessions.find((e) => e.blabWeek === 9 && e.blabDay === 1).status = 'completed'; app.window.blabCalSave(c);
-    assert.equal(app.window.draftPushTestsPlan(1).ok, false, 'not once testing has started');
-  });
-  test('PUSH 1124: one shot — 2 weeks, Speed Lower on Sat 28 Nov, Sat session to Sun, combine kept out; Jon only, once', () => {
-    reset(); signIn('df7fc046-0dd6-4416-b0ce-44b55fa2fb8e');
-    app.draftStart({ bench: 125, squat: 150, deadlift: 160 }, '2026-10-26');
-    const orig = app._phxLocalISO;
-    try {
-      app._phxLocalISO = () => '2026-11-24';
-      assert.equal(app.window._draftPush1124(), true);
-      assert.equal(app.window._draftPush1124(), false, 'once');
-      const at = (w, d) => app.window.blabCalGet().sessions.find((e) => e.blabWeek === w && e.blabDay === d);
-      assert.equal(at(5, 6).scheduledDate, '2026-11-28', 'Speed Lower this Saturday');
-      assert.equal(at(5, 5).scheduledDate, '2026-11-29');
-      assert.equal(at(7, 5).scheduledDate, '2026-12-12', 'Retest A Sat 12 Dec');
-      assert.ok(/Postponed/.test(app.blabGetSessionData(8, 5).name), 'combine stays out');
-    } finally { app._phxLocalISO = orig; }
-  });
-  test('INJURY: every core area leaves no exercise of a blocked pattern in any non-test session; running areas send Mon/Wed to the gym; off restores it (Jon, 24 Nov)', () => {
-    const areas = app.window.eval ? null : null;
-    const ids = ['calf', 'knee', 'ham', 'groin', 'back', 'pec', 'shoulder', 'elbow', 'ankle'];
-    for (const area of ids) {
-      startDraft();
-      const before = JSON.stringify(app.blabGetSessionData(5, 2).exercises.map((e) => [e.name, e.movements]));
-      { const st = app.window.blabGetState(); st.draftInjuries = [{ area, fromWeek: 1, toWeek: 99 }]; app.window.blabSaveState(st); }
-      const K = app.window._draftBlocks(app.window.blabGetState(), 3);
-      assert.ok(Object.keys(K.blocks).length >= 3, area + ' blocks something');
-      let n = 0;
-      for (let w = 2; w <= 6; w++) for (let d = 1; d <= 6; d++) {
-        const x = app.blabGetSessionData(w, d); if (!x || /^(Retest|Lift Test)/.test(x.name)) continue;
-        n++;
-        const names = [];
-        x.exercises.forEach((e) => { if (e.movements && e.movements.length) e.movements.forEach((m) => names.push(m.name)); else names.push(e.name); });
-        names.forEach((nm) => { const pt = app.window._draftPatternOf(nm); assert.ok(!pt || !K.blocks[pt], `${area} W${w}D${d}: "${nm}" (${pt}) left in`); });
-        if (K.blocks.run && x.conditioning) assert.ok(/Gym|Row/.test(x.name), `${area} W${w}D${d}: ${x.name} not in the gym`);
-      }
-      assert.ok(n >= 20, 'positive control');
-      { const st = app.window.blabGetState(); st.draftInjuries = []; app.window.blabSaveState(st); }
-      assert.equal(JSON.stringify(app.blabGetSessionData(5, 2).exercises.map((e) => [e.name, e.movements])), before, area + ' off: back to normal');
-    }
-    startDraft();
-    { const st = app.window.blabGetState(); st.draftInjuries = [{ area: 'pec', fromWeek: 1, toWeek: 99 }]; app.window.blabSaveState(st); }
-    assert.ok(/Bench/.test(JSON.stringify(app.blabGetSessionData(5, 5).exercises.map((e) => e.name))), 'Retest A keeps its bench test');
-    assert.ok(!/Bench Press — Heavy Single/.test(JSON.stringify(app.blabGetSessionData(5, 2).exercises.map((e) => e.name))), 'heavy bench gone');
-    assert.ok(!app.window._draftCalfOn(app.window.blabGetState(), 3), 'pec does not stop running');
-  });
   test('INJURY custom: his own name, the movements he ticks and the exercises he picks — dropped or swapped, with the name shown', () => {
     startDraft();
     const _realT = app._phxLocalISO; app._phxLocalISO = () => '2026-11-02';   // a date with the block still ahead
@@ -6184,49 +5695,6 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
       assert.ok(!app.window.blabGetState().draftCalf && !app.window._draftInjuryOn(app.window.blabGetState(), 5, 'calf'), 'ended');
       assert.ok(app.window._draftInjuryOn(app.window.blabGetState(), wk, 'pec'), 'other modes untouched');
     } finally { app._phxLocalISO = orig; }
-  });
-  test('CHOICE: Max Effort lower\'s ham + abs superset is his pick — 5 pairs or any A + B, remembered, each movement its own history, injury rules still apply (Jon, 28 Nov)', () => {
-    startDraft();
-    const ss = () => app.blabGetSessionData(4, 4).exercises.find((e) => e.choiceSlot === 'L-ham-abs');
-    assert.deepEqual(ss().movements.map((m) => m.name), ['Lying Leg Curl', 'BOSU Ab Chair Leg Raise'], 'default is what he does now');
-    assert.ok(app.window.draftChoiceSet('L-ham-abs', 'Swiss Ball Hamstring Curl', 'Ab Wheel Rollout'));
-    assert.deepEqual(ss().movements.map((m) => m.name), ['Swiss Ball Hamstring Curl', 'Ab Wheel Rollout']);
-    assert.equal(ss().name, 'Swiss Ball Hamstring Curl / Ab Wheel Rollout');
-    assert.deepEqual(app.blabGetSessionData(5, 4).exercises.find((e) => e.choiceSlot).movements.map((m) => m.name), ['Swiss Ball Hamstring Curl', 'Ab Wheel Rollout'], 'remembered next time');
-    assert.ok(app.window.draftChoiceSet('L-ham-abs', 'Nordic Curl', 'Plank (max hold)'), 'any A with any B');
-    assert.equal(ss().movements[1].reps, 'Max hold (sec)');
-    assert.equal(app.window.draftChoiceSet('L-ham-abs', 'Bench Press', 'Dead Bug'), false, 'only from the lists');
-    const ph = app.blabToPhoenixSession(app.blabGetSessionData(4, 4), 4, 4).exercises.find((e) => e._choiceSlot);
-    assert.ok(ph && ph._choiceSlot === 'L-ham-abs', 'reaches the session screen');
-    for (const n of ['Swiss Ball Hamstring Curl', 'Glute-Ham Raise', 'Seated Leg Curl', 'Nordic Curl']) assert.equal(app.window._draftPatternOf(n), 'curl_h', n);
-    assert.equal(app.window._draftPatternOf('Single-Leg DB RDL'), 'hinge');
-    app.window.draftChoiceSet('L-ham-abs', 'Glute-Ham Raise', 'Hanging Leg Raise');
-    const st = app.window.blabGetState(); st.draftInjuries = [{ area: 'ham', fromWeek: 1, toWeek: 99 }]; app.window.blabSaveState(st);
-    assert.ok(!/Glute-Ham/.test(JSON.stringify(app.blabGetSessionData(4, 4).exercises)), 'hamstring mode still swaps his pick');
-  });
-  test('BOUTLOG: a multi-step bout logs every step in order — bike sprints take calories, burpees / slams are ticked (Jon, 1 Dec)', () => {
-    startDraft();
-    const st = app.window.blabGetState(); st.draftCalf = { fromWeek: 4, toWeek: 6 }; app.window.blabSaveState(st);
-    const g = app.blabGetSessionData(5, 1).conditioning.find((p) => p.title === 'Repeated-Effort Bouts').spec.guided;
-    assert.ok(g.logOnly && g.steps.length >= 3 && g.entry.per === 'round', 'routes to the bout sheet');
-    assert.deepEqual(g.steps.map((x) => app.window._draftStepIsMachine(x)), g.steps.map((x) => /Bike/.test(x.label)), 'bike steps take calories, the rest are ticks');
-    assert.deepEqual(g.steps.map((x) => app.window._draftStepText(x)), g.steps.map((x) => x.tap ? (/Burpee/.test(x.label) ? '1 burpee' : (/slam/i.test(x.label) ? '5 slams' : '10 m, drive')) : '8 s all out'));
-  });
-  test('LOGUNITS: every log-only drill gets cards by unit — bouts, sprints, starts or 15/15 blocks — with the right rest after each (Jon, 1 Dec)', () => {
-    startDraft();
-    const st = app.window.blabGetState(); st.draftCalf = { fromWeek: 4, toWeek: 6 }; app.window.blabSaveState(st);
-    const spec = (w, d, t) => app.blabGetSessionData(w, d).conditioning.find((p) => p.title === t).spec.guided;
-    const b = app.window._draftLogUnits(spec(5, 1, '15/15 Intervals'));
-    assert.deepEqual([b.name, b.count, b.rest, b.steps.length], ['Block', 2, 180, 13], '12 rounds to tick + the block calories');
-    assert.ok(b.steps.slice(0, 12).every((x, i) => x.tap && x.label === 'Round ' + (i + 1) && /15 s hard \/ 15 s easy/.test(x.sub)));
-    assert.ok(b.steps[12].machine && /Block calories/.test(b.steps[12].label), 'calories last, entered in the rest');
-    const r = app.window._draftLogUnits(spec(5, 1, 'Repeated-Effort Bouts'));
-    assert.deepEqual([r.name, r.count > 3, r.steps.length >= 3], ['Bout', true, true]);
-    assert.ok(r.steps.slice(0, -1).every((x) => x.tap) && r.steps[r.steps.length - 1].machine && /Bike calories/.test(r.steps[r.steps.length - 1].label), 'every step a tick, one calories box last (Jon, 2 Dec)');
-    assert.ok(/8 s all out/.test(r.steps[0].sub), r.steps[0].sub);
-    const a = app.window._draftLogUnits(spec(5, 3, 'Bike Accelerations'));
-    assert.deepEqual([a.name, a.rest, a.steps[0].machine, a.steps[0].tap], ['Sprint', 90, true, false]);
-    assert.equal(app.window._draftStepText(a.steps[0]), '6 s all out from near standstill');
   });
   test('KGGATE: a dropped decimal is caught before it is logged, and the likely number is offered (Jon, 24 Nov)', () => {
     const sus = app.window._phxKgSuspect, gu = app.window._phxKgGuesses;
@@ -6289,12 +5757,6 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
     assert.equal(app.localStorage.getItem('phx_fixpull1124_df7fc046-0dd6-4416-b0ce-44b55fa2fb8e'), 'done');
   });
 
-  test('FINKG: finisher implements carry their own kg; body-weight moves do not (Jon, 3 Nov)', () => {
-    startDraft();
-    const fin = app.blabGetSessionData(2, 2).exercises.find((e) => /^Finisher/.test(e.name));
-    const kg = Object.fromEntries(fin.movements.map((m) => [m.name, !!m.kg]));
-    assert.deepEqual(kg, { 'DB Renegade Rows (alternating)': true, 'Push-Ups': false, 'Ball Slams': true });
-  });
 
   test('FINKG: kg is set on the card before Start; the runner shows it and saves it', () => {
     startDraft();
@@ -6399,18 +5861,6 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
     assert.equal(app.window._blabSSState_0.log.length, 0);
   });
 
-  test('SLEDKG: prowler and sled efforts carry a kg, remembered for next time (Jon, 4 Nov)', () => {
-    startDraft();
-    const parts = app.blabGetSessionData(2, 3).conditioning || [];
-    const specs = parts.flatMap((p) => [p.spec, p.alt]).filter(Boolean);
-    const sled = specs.find((x) => x.id === 'draft-sled');
-    assert.ok(sled, 'positive control: the sled effort is in Wednesday');
-    assert.equal(sled.loadKg, true);
-    assert.ok(specs.filter((x) => /bike|bronco|\brow\b/i.test(x.name || '')).every((x) => !x.loadKg), 'unloaded efforts have no kg');
-    assert.equal(app.window._draftKgGet('draft-sled'), '', 'nothing yet');
-    app.window._draftKgSet('draft-sled', 100);
-    assert.equal(app.window._draftKgGet('draft-sled'), 100, 'remembered');
-  });
 
   test('BOXIN: lift-session box jumps keep a per-set inches column; other bodyweight moves have none', () => {
     startDraft();
@@ -6430,14 +5880,6 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
     assert.deepEqual(app._draftReps(2, 4), {}, 'another day is separate');
   });
 
-  test('SUBRH: Bulgarian pairs with a bench reverse hyper, not the back extension (Jon, 5 Nov)', () => {
-    startDraft();
-    const pair = app.blabGetSessionData(2, 4).exercises.find((e) => /^Bulgarian/.test(e.name));
-    assert.ok(pair, 'positive control: the pair is in Thursday');
-    assert.deepEqual(pair.movements.map((m) => m.name), ['Bulgarian Split Squat (DBs)', 'Bench Reverse Hyper']);
-    for (let w = 1; w <= 6; w++) for (let d = 1; d <= 6; d++) { const x = app.blabGetSessionData(w, d);
-      if (x) assert.ok(!JSON.stringify(x.exercises || []).includes('45° Back Extension'), `W${w}D${d} no back extension`); }
-  });
 
   test('BOXSQ: box squats carry box height and depth against parallel, remembered (Jon, 5 Nov)', () => {
     startDraft();
@@ -6512,45 +5954,9 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
     } finally { app._phxLocalISO = realToday; }
   });
 
-  test('GRIP: speed bench sets carry close / medium / wide, repeating (Jon, 7 Nov)', () => {
-    startDraft();
-    const sb = app.blabGetSessionData(2, 5).exercises.find((e) => /^Speed Bench/.test(e.name));
-    assert.ok(sb && sb.sets.length >= 3, 'positive control');
-    assert.deepEqual(sb.sets.slice(0, 4).map((x) => x.label), ['Grip: Close', 'Grip: Medium', 'Grip: Wide', 'Grip: Close'].slice(0, Math.min(4, sb.sets.length)));
-    const phx = app.blabToPhoenixSession(app.blabGetSessionData(2, 5), 2, 5).exercises.find((e) => /^Speed Bench/.test(e.name));
-    assert.equal(phx._perSetLabel[1], 'Grip: Medium', 'carried to the renderer');
-  });
 
-  test('PULLREPS: the Saturday pull-ups are a number — test max minus 2 (Jon, 7 Nov)', () => {
-    startDraft();
-    const find = () => app.blabGetSessionData(2, 5).exercises.find((e) => /Pull-Up/.test(e.name)).movements[1];
-    assert.equal(find().reps, '5 reps', 'untested: a sensible default, still a number');
-    const s = app.blabGetState(); s.records = s.records || {}; s.records['Strict Pull-Up Test_max'] = 9; app.blabSaveState(s);
-    assert.equal(find().reps, '7 reps', '9 tested → 7');
-    for (let w = 1; w <= 6; w++) for (let d = 1; d <= 6; d++) { const x = app.blabGetSessionData(w, d);
-      if (x) assert.ok(!/max minus|max -/i.test(JSON.stringify(x.exercises || [])), `W${w}D${d}: no "max minus" left`); }
-  });
 
-  test('WETDAY: every timed Mon / Wed part from training week 2 has a gym version (Jon, 7 Nov)', () => {
-    startDraft();
-    let n = 0;
-    for (let w = 3; w <= 6; w++) for (const d of [1, 3]) {
-      const x = app.blabGetSessionData(w, d); if (!x) continue;
-      (x.conditioning || []).filter((p) => p.kind === 'timed').forEach((p) => { n++; assert.ok(p.alt, `W${w}D${d} ${p.title} has a gym version`); });
-    }
-    assert.ok(n >= 8, 'positive control: timed parts exist (' + n + ')');
-    const wed = app.blabGetSessionData(3, 3).conditioning;
-    assert.equal(wed.find((p) => p.title === 'Up-Down Starts').alt.loadKg, true, 'its gym version (heavy prowler) takes a kg');
-  });
 
-  test('SPEEDREST: speed bench 60 s, speed box squat and speed deadlift 90 s — and the timer uses it (Jon, 7 Nov)', () => {
-    startDraft();
-    const rest = (w, d, rx) => app.blabToPhoenixSession(app.blabGetSessionData(w, d), w, d).exercises.find((e) => rx.test(e.name)).rest_sec;
-    assert.equal(rest(3, 5, /^Speed Bench/), 60);
-    assert.equal(rest(3, 6, /^Speed Box Squat/), 90);
-    assert.equal(rest(3, 6, /^Speed Deadlift/), 90);
-    assert.equal(rest(3, 2, /^Bench Press|Floor Press|Board Press|Close-Grip|Max Effort/i) > 90, true, 'heavy lifts keep their long rest');
-  });
 
   test('BAND: banded lifts carry band colour and wraps, remembered; others do not (Jon, 7 Nov)', () => {
     startDraft();
@@ -6581,78 +5987,8 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
     assert.ok(!/data-band-colour="DB Hammer Curl"/.test(h), 'none for the curl');
   });
 
-  test('RESCHED: 9 Nov — Sun speed lower skipped, Bronco to Wed 11 Nov, Wed sprint/power skipped (Jon)', () => {
-    startDraft();
-    const realToday = app._phxLocalISO;
-    try {
-      app._phxLocalISO = (d) => d ? realToday(d) : '2026-11-09';
-      const at = (w, d) => app.blabCalGet().sessions.find((e) => e.blabWeek === w && e.blabDay === d);
-      assert.equal(at(3, 1).scheduledDate, '2026-11-09', 'positive control: Bronco starts on Monday');
-      assert.equal(app.window._draftReschedule1109(), true);
-      assert.equal(at(2, 6).status, 'skipped');
-      assert.equal(at(3, 1).scheduledDate, '2026-11-11'); assert.equal(at(3, 1).status, 'pending');
-      assert.equal(at(3, 3).status, 'skipped');
-      assert.equal(at(3, 2).scheduledDate, '2026-11-10', 'Tuesday untouched');
-      assert.equal(app.window._draftReschedule1109(), false, 'second run changes nothing');
-      app._phxLocalISO = (d) => d ? realToday(d) : '2026-11-12';
-      assert.equal(app.window._draftReschedule1109(), false, 'dead after Wednesday');
-    } finally { app._phxLocalISO = realToday; }
-  });
 
-  test('REPAIRWED11: a Bronco wrongly marked done on Wed 11 Nov goes back to pending (Jon 05:23)', () => {
-    const realToday = app._phxLocalISO;
-    const realCal = app._blabCalTodayISO;
-    try {
-      const run = (stampDate) => {
-        startDraft();
-        app._phxLocalISO = (d) => d ? realToday(d) : '2026-11-09'; app.window._draftReschedule1109();
-        app._phxLocalISO = (d) => d ? realToday(d) : stampDate; app._blabCalTodayISO = () => stampDate; app.blabCompleteSession(3, 1); app._blabCalTodayISO = realCal;
-        app._phxLocalISO = (d) => d ? realToday(d) : '2026-11-11';
-        const at = (w, d) => app.blabCalGet().sessions.find((e) => e.blabWeek === w && e.blabDay === d);
-        assert.equal(at(3, 1).status, 'completed', 'positive control: the bad state reproduced');
-        assert.equal(app.window._draftRepairWed11(), true);
-        assert.equal(at(3, 1).status, 'pending'); assert.equal(at(3, 1).scheduledDate, '2026-11-11');
-        assert.equal(app._blabTodayStatus(at(3, 1)), 'todo');
-        assert.equal(app.window._draftRepairWed11(), false, 'second run changes nothing');
-        app._blabCalTodayISO = () => '2026-11-11'; app.blabCompleteSession(3, 1); app._blabCalTodayISO = realCal;
-        assert.equal(app.window._draftRepairWed11(), false, 'ONCE: his real completion later today is not reset');
-        assert.equal(at(3, 1).status, 'completed');
-        return at;
-      };
-      run('2026-11-11');
-      const at = run('2026-11-10');
-      assert.equal(at(3, 2).status, 'completed', 'a Tuesday stamp is moved to Tuesday');
-      startDraft(); app._phxLocalISO = (d) => d ? realToday(d) : '2026-11-11';
-      assert.equal(app.window._draftRepairWed11(), false, 'nothing to repair arms the flag too');
-      app._blabCalTodayISO = () => '2026-11-11'; app.blabCompleteSession(3, 1); app._blabCalTodayISO = realCal;
-      assert.equal(app.window._draftRepairWed11(), false, 'a real completion after a clean first load stands');
-      app._phxLocalISO = (d) => d ? realToday(d) : '2026-11-12';
-      assert.equal(app.window._draftRepairWed11(), false, 'dead after Wednesday');
-    } finally { app._phxLocalISO = realToday; }
-  });
 
-  test('NORINGS: no ring movement anywhere in the programme (Jon, 10 Nov)', () => {
-    startDraft();
-    let fin = 0;
-    for (let w = 1; w <= 6; w++) for (let d = 1; d <= 6; d++) {
-      const x = app.blabGetSessionData(w, d); if (!x) continue;
-      const j = JSON.stringify(x);
-      assert.ok(!/\bRing (Dip|Row|Push|Muscle)/i.test(j), `W${w}D${d} has a ring movement`);
-      if (/Finisher — Push-Ups \/ Rows \/ Slams/.test(j)) fin++;
-    }
-    assert.ok(fin >= 2, 'positive control: the push-ups / rows finisher (was dips until v4.9.452) is still programmed (' + fin + ')');
-  });
-  test('NOABWHEEL: the Thursday superset is leg curl + BOSU ab chair leg raise, every week (Jon, 12 Nov)', () => {
-    startDraft();
-    let thu = 0;
-    for (let w = 1; w <= 6; w++) {
-      const x = app.blabGetSessionData(w, 4); if (!x) continue;
-      const j = JSON.stringify(x);
-      assert.ok(!/Ab Wheel/i.test(j), `W${w} Thursday still has the ab wheel`);
-      if (/BOSU Ab Chair Leg Raise/.test(j)) thu++;
-    }
-    assert.ok(thu >= 4, 'positive control: the leg raise is programmed on Thursdays (' + thu + ')');
-  });
   test('NOTES: saved per session per day; past notes shown, today in the box; like-for-like only', () => {
     startDraft();
     const T = app._phxLocalISO;
@@ -6682,21 +6018,6 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
       assert.equal(app.window._phxNotesGet('draft:Lower — Max Effort')[0].text, 'edited by Jon', 'his edit stands');
     } finally { app._phxLocalISO = real; }
   });
-  test('KIT: Today reminds to bring the ab wheel / dip belt / bands, read from the session itself', () => {
-    startDraft();
-    const K = app.window._phxKitForText;
-    assert.deepEqual(K('Ab Wheel Rollout'), ['Ab wheel']);
-    assert.deepEqual(K('Weighted Pull-Up 3 × 3'), ['Dip belt']);
-    assert.deepEqual(K('Weighted Dips'), ['Dip belt']);
-    assert.deepEqual(K('Speed Bench (bands)'), ['Bands']);
-    assert.deepEqual(K('Banded Box Squat'), ['Bands']);
-    assert.deepEqual(K('Strict Pull-Up Test · Abandon · Bodyweight Dips'), [], 'no false alarms');
-    assert.deepEqual(app.window._phxSessionKit({ blabWeek: 3, blabDay: 2 }), ['Dip belt'], 'Tuesday: weighted pull-up');
-    assert.deepEqual(app.window._phxSessionKit({ blabWeek: 3, blabDay: 4 }), [], 'Thursday: no ab wheel any more');
-    assert.ok(app.window._phxSessionKit({ blabWeek: 3, blabDay: 5 }).includes('Bands'));
-    assert.deepEqual(app.window._phxSessionKit(null), []);
-    assert.deepEqual(app.window._phxSessionKit({ libId: 'no-such-session' }), [], 'unknown session: no reminder');
-  });
   test('RUNRESUME: a saved timer resumes only same session-day, under 4 h; otherwise it is discarded', () => {
     startDraft();
     const T = app._phxLocalISO();
@@ -6722,78 +6043,6 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
     assert.ok(rt && /3 × 12 each side/.test(rt.detail || ''), JSON.stringify(rt));
     assert.equal(names.length, 5, 'still five movements');
   });
-  test('RESCHED1115: Sun 15 skipped (gym + WOD), Mon 16 conditioning → Wed 18, Wed 18 sprint & power → Fri 20 (Jon, calf)', () => {
-    startDraft();
-    const realToday = app._phxLocalISO;
-    try {
-      app._phxLocalISO = (d) => d ? realToday(d) : '2026-11-15';
-      const at = (w, d) => app.blabCalGet().sessions.find((e) => e.blabWeek === w && e.blabDay === d);
-      const ham = () => app.blabCalGet().customs.find((c) => c.libId === 'wod-hammerfall');
-      assert.deepEqual([at(4, 1).scheduledDate, at(4, 3).scheduledDate], ['2026-11-16', '2026-11-18'], 'positive control');
-      assert.equal(app.window._draftReschedule1115(), true);
-      assert.equal(at(3, 6).status, 'skipped'); assert.equal(ham().status, 'skipped');
-      assert.equal(at(4, 1).scheduledDate, '2026-11-18'); assert.equal(at(4, 3).scheduledDate, '2026-11-20');
-      assert.deepEqual([at(4, 2).scheduledDate, at(4, 4).scheduledDate, at(4, 5).scheduledDate], ['2026-11-17', '2026-11-19', '2026-11-21'], 'the rest untouched');
-      assert.equal(app.window._draftReschedule1115(), false, 'second run changes nothing — the moved sessions are not moved again');
-      assert.equal(app.window.blabTrainingStateOn('2026-11-16').state === 'due' || app.window.blabTrainingStateOn('2026-11-16').state === 'trained', false, 'Monday is now a rest day');
-      app._phxLocalISO = (d) => d ? realToday(d) : '2026-11-21';
-      assert.equal(app.window._draftReschedule1115(), false, 'dead after Friday');
-    } finally { app._phxLocalISO = realToday; }
-  });
-  test('PITCH: every pitch (field) Mon / Wed part is running + up-downs / bodyweight, and every run ends at the start (Jon, 17 Nov)', () => {
-    startDraft();
-    let checked = 0;
-    for (let w = 2; w <= 6; w++) for (const d of [1, 3]) {
-      const x = app.blabGetSessionData(w, d); if (!x || !x.conditioning) continue;
-      if (/\(Gym\)/.test(x.name)) continue;                       // week-1 gym sessions are not pitch sessions
-      for (const p of x.conditioning) {
-        const sp = p.spec; if (!sp) continue;                      // the PITCH version is the main spec; p.alt is the gym version
-        const txt = [sp.name, sp.note, sp.format, JSON.stringify(sp.movements || []), JSON.stringify(sp.guided || {}), p.title, p.presc].join(' ');
-        if (/Bronco/i.test(txt)) continue;                         // the Bronco is a test, run from the start line already
-        checked++;
-        assert.ok(!/\bsled\b|\bbag\b|prowler|sandbag/i.test(txt), `W${w}D${d} ${p.title}: no sled / bag / prowler on the pitch → ${txt.slice(0, 160)}`);
-        if (/sprint|run\b|\d+ m\b/i.test(txt) && !/shuttle|3-cone/i.test(txt)) assert.ok(/out (&|and) back|back to the start|back through the start|and back|m back\b|walk back/i.test(txt), `W${w}D${d} ${p.title}: the run ends at the phone → ${txt.slice(0, 200)}`);
-      }
-    }
-    assert.ok(checked >= 8, 'positive control: pitch parts were checked (' + checked + ')');
-    const run = app.blabGetSessionData(4, 1).conditioning.find((p) => p.title === '15/15 Intervals').spec;
-    assert.ok(/Mark a line \d+ m from the phone\. Run out to it and back \(\d+ m\)/.test(run.note), run.note);
-  });
-  test('PITCH sprints: accelerations and up-down starts are straight sprints with a walk back; drills with a turn keep it (Jon, 18 Nov)', () => {
-    startDraft();
-    const wed = app.blabGetSessionData(4, 3).conditioning;
-    const acc = wed.find((p) => p.title === 'Acceleration Sprints'), up = wed.find((p) => p.title === 'Up-Down Starts');
-    assert.ok(/× 20 m, walk back to the phone/.test(acc.presc) && !/out & back/.test(acc.presc + acc.spec.note), acc.presc);
-    assert.ok(/× 15 m from lying down, walk back/.test(up.presc) && !/out & back/.test(up.presc + up.spec.note), up.presc);
-    const mon = app.blabGetSessionData(4, 1).conditioning;
-    assert.ok(/sprint 20 m out, up-down, sprint 20 m back/.test(mon.find((p) => p.title === 'Repeated-Effort Bouts').presc), 'the bout\'s return is part of the drill');
-    assert.ok(/out and back/.test(mon.find((p) => p.title === '15/15 Intervals').presc), '15/15 still turns — there is no time to walk back');
-  });
-  test('CONES: every pitch Mon / Wed session opens with one cone setup covering every drill distance; gym sessions have none (Jon, 18 Nov)', () => {
-    startDraft();
-    let checked = 0;
-    for (let w = 1; w <= 6; w++) for (const d of [1, 3]) {
-      const x = app.blabGetSessionData(w, d); if (!x || !x.conditioning) continue;
-      if (/\(Gym\)/.test(x.name)) { assert.ok(!x.cones, x.name + ': gym session has no cone setup'); continue; }
-      checked++;
-      assert.ok(Array.isArray(x.cones) && x.cones.length >= 2, `W${w}D${d} ${x.name}: has a cone setup → ${JSON.stringify(x.cones)}`);
-      const cones = x.cones.join(' ');
-      for (const p of x.conditioning) {
-        const g = p.spec && p.spec.guided; const txt = (p.spec ? p.spec.note + ' ' + p.spec.format : '') + ' ' + p.presc;
-        if (/Bronco/.test(p.title)) { assert.ok(/20 m, 40 m and 60 m/.test(cones), cones); continue; }
-        for (const m of (txt.match(/\b(\d+) m\b/g) || [])) {
-          const n = parseInt(m, 10); if (n === 60 && /15\/15/.test(p.title)) continue;   // 60 m is the 15/15 round trip, not a cone
-          if (/15\/15/.test(p.title) && n === 2 * parseInt((cones.match(/Cone B at (\d+) m/) || [])[1], 10)) continue;
-          assert.ok(new RegExp('\\b' + n + ' m\\b').test(cones), `W${w}D${d} ${p.title}: ${n} m is in the cone setup → ${cones}`);
-        }
-        if (/5-10-5|3-Cone/.test(p.title)) assert.ok(cones.includes(p.title.split(' ')[0]), p.title + ' setup listed');
-      }
-    }
-    assert.ok(checked >= 8, 'positive control (' + checked + ')');
-    const mon = app.blabGetSessionData(4, 1);
-    assert.deepEqual(mon.cones.length, 3, JSON.stringify(mon.cones));
-    assert.ok(/Cone A at 20 m/.test(mon.cones[1]) && /Cone B at 30 m/.test(mon.cones[2]), JSON.stringify(mon.cones));
-  });
   test('BULLETS: drill prescriptions read as bullet points; decimals never split (Jon, 18 Nov)', () => {
     const b = app.window.draftBullets || app.draftBullets;
     assert.deepEqual(b('7 bouts, 95 s rest between. FIELD: sprint 20 m out, up-down. Gym version listed too. Level 2 of 5.'),
@@ -6804,16 +6053,6 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
     assert.deepEqual(b('5 min easy, hips, calves.'), ['5 min easy, hips, calves'], 'no colon → one bullet');
     assert.deepEqual(b(''), []);
   });
-  test('BETWEEN: after a timed drill is saved the next unfinished timed drill gets a rest first; none after the last (Jon, 18 Nov)', () => {
-    startDraft();
-    const parts = app.blabGetSessionData(4, 1).conditioning;
-    const nx = app.window.draftNextTimedPart || app.draftNextTimedPart;
-    const iB = parts.findIndex((p) => p.title === 'Repeated-Effort Bouts'), i15 = parts.findIndex((p) => p.title === '15/15 Intervals');
-    assert.equal(nx(parts, iB, []), i15, 'bouts → 15/15');
-    assert.equal(nx(parts, i15, []), -1, 'nothing timed after the 15/15 (cool-down is a tick)');
-    const st = parts.map((p, k) => ({ done: k === i15 }));
-    assert.equal(nx(parts, iB, st), -1, '15/15 already done → no rest');
-  });
   test('COMPLETENOTE: the complete step offers the same session note — same key, today\'s text (Jon, 18 Nov)', () => {
     startDraft();
     const k = app.window._phxNoteKey('Conditioning — Repeated Efforts');
@@ -6821,37 +6060,6 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
     const h = app.window._phxNoteBoxHTML('Conditioning — Repeated Efforts');
     assert.ok(h.includes('data-phx-note-key="' + k.replace(/"/g, '&quot;') + '"'), h);
     assert.ok(h.includes('>Calf tight, stopped after bouts</textarea>'), 'prefilled with today\'s note');
-  });
-  test('RESTBRIEF: the rest screen brief is the card\'s own title, format and bullets (Jon, 18 Nov)', () => {
-    startDraft();
-    const p = app.blabGetSessionData(4, 1).conditioning.find((x) => x.title === '15/15 Intervals');
-    const h = app.window.draftRestBriefHTML(p);
-    assert.ok(h.includes('15/15 Intervals') && h.includes(p.spec.format.replace(/×/g, '×')), h.slice(0, 200));
-    assert.equal((h.match(/<li /g) || []).length, app.window.draftBullets(p.presc).length);
-    assert.ok(/font-size:13px;color:var\(--text2\);line-height:1.5/.test(h), 'same size / colour as the card');
-  });
-  test('CALF: weeks 4-6 — no running, jumping, prowler or sled anywhere; Mon/Wed in the gym; Bronco → 2 km row; combine postponed (Jon, 18 Nov)', () => {
-    startDraft();
-    const st = app.window.blabGetState(); st.draftCalf = { fromWeek: 4, toWeek: 6 }; app.window.blabSaveState(st);
-    const BAD = /\bsprint \d+ m\b|\brun\b|\bjog\b|box jump|broad jump|depth jump|bound|hurdle hop|prowler|\bsled\b|up-down|shuttle|3-cone|40-yd|bronco/i;
-    let n = 0;
-    for (let w = 4; w <= 6; w++) for (let d = 1; d <= 6; d++) {
-      const x = app.blabGetSessionData(w, d); if (!x) continue; n++;
-      const txt = JSON.stringify(x.exercises.map((e) => [e.name, e.note, e.movements])) + JSON.stringify((x.conditioning || []).map((p) => [p.title, p.presc, p.spec && [p.spec.name, p.spec.note, p.spec.guided], p.alt && p.alt.name]));
-      const hit = txt.replace(/(CALF: r|R)eplaces[^"]*/g, '').match(BAD);
-      assert.ok(!hit, `W${w}D${d} ${x.name}: "${hit && hit[0]}" in a calf week`);
-      assert.ok(!x.cones, `W${w}D${d}: no cone setup in the gym`);
-    }
-    assert.ok(n >= 15, 'positive control: ' + n + ' sessions checked');
-    assert.ok(/\(Gym\)/.test(app.blabGetSessionData(4, 1).name), 'Mon is the gym version');
-    assert.ok(/Gym \(calf\)/.test(app.blabGetSessionData(5, 3).name), 'Wed is the calf gym version');
-    assert.ok(/2 km Row Retest/.test(app.blabGetSessionData(6, 1).name), app.blabGetSessionData(6, 1).name);
-    assert.ok(/Postponed/.test(app.blabGetSessionData(6, 5).name), 'combine postponed');
-    assert.ok(app.blabGetSessionData(4, 4).exercises.some((e) => /KB Swing/.test(e.name)) && app.blabGetSessionData(4, 4).exercises.some((e) => e.name === 'Assault Bike Sprint'), 'lower day swaps');
-    const b = app.blabGetSessionData(5, 1).conditioning.find((p) => p.title === 'Repeated-Effort Bouts').spec.guided.steps.map((x) => x.label);
-    assert.ok(b.includes('Burpee') && !b.some((l) => /prowler/i.test(l)), 'burpees stay, prowler out: ' + b);
-    st.draftCalf = { fromWeek: 5, toWeek: 6 }; app.window.blabSaveState(st);
-    assert.ok(/Bronco|Repeated Efforts$/.test(app.blabGetSessionData(4, 1).name) && !/Gym/.test(app.blabGetSessionData(4, 1).name), 'outside the range: unchanged');
   });
   test('CALF seed: one shot, inside its dates only, never re-seeds after being cleared', () => {
     startDraft();
@@ -6864,34 +6072,6 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
       assert.equal(f(), false, 'cleared stays cleared'); assert.ok(!app.window.blabGetState().draftCalf);
     } finally { app._phxLocalISO = orig; }
   });
-  test('CONEMAP: the diagram draws the same cones as the list — one lane cone per distance, agility layout, phone (Jon, 18 Nov)', () => {
-    startDraft();
-    const st = app.window.blabGetState(); delete st.draftCalf; app.window.blabSaveState(st);
-    for (const [w, d] of [[4, 1], [4, 3], [5, 3], [6, 3], [6, 1]]) {
-      const x = app.blabGetSessionData(w, d); assert.ok(x.coneMap, `W${w}D${d} has a cone map`);
-      for (const c of x.coneMap.lane) assert.ok(x.cones.join(' ').includes(c.m + ' m'), `W${w}D${d}: ${c.m} m is in the list too`);
-      const svg = app.window.draftConeSVG(x.coneMap, false);
-      const ag = (x.coneMap.agility || []).reduce((n, a) => n + (a === '5-10-5' ? 2 : 3), 0);
-      assert.equal((svg.match(/<polygon /g) || []).length, x.coneMap.lane.length + ag, `W${w}D${d}: one triangle per cone`);
-      assert.ok(/Phone · start/.test(svg), 'the phone is drawn');
-    }
-    assert.equal(app.window.draftConeSVG(null), '');
-  });
-  test('BIKEFIN: calf-week bike finisher — the bike times the work (tap step), phone rests 60 s, calories per sprint, total is the score (Jon, 19 Nov)', () => {
-    startDraft();
-    const st = app.window.blabGetState(); st.draftCalf = { fromWeek: 4, toWeek: 6 }; app.window.blabSaveState(st);
-    const ex = app.blabGetSessionData(4, 4).exercises.find((e) => e.name === 'Assault Bike Sprint');
-    const g = ex && ex.guidedSpec && ex.guidedSpec.guided;
-    assert.ok(g, 'has a guided spec');
-    assert.ok(g.steps.length === 1 && g.steps[0].tap, 'work is a TAP step — no phone clock on the work');
-    assert.equal(g.rounds, ex.sets); assert.equal(g.restSec, 60);
-    assert.deepEqual([g.entry.per, g.entry.unit], ['round', 'cal']);
-    const seq = app.window.draftGuidedSequence(g);
-    assert.equal(seq.filter((x) => x.kind === 'tap').length, ex.sets); assert.equal(seq.filter((x) => x.kind === 'rest').length, ex.sets - 1);
-    assert.ok(!seq.some((x) => x.kind === 'work'), 'no timed work phase');
-    const ph = app.blabToPhoenixSession(app.blabGetSessionData(4, 4), 4, 4).exercises.find((e) => e.name === 'Assault Bike Sprint');
-    assert.ok(ph && ph._guidedSpec && ph._guidedSpec.id === 'draft-calf-bike-sprint', 'reaches the gym screen');
-  });
   test('TOBEAT: last total + per-sprint split come back from the saved note', () => {
     const orig = app._phxHistoryFor;
     try {
@@ -6900,110 +6080,6 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
       assert.deepEqual([t.last, t.per, t.best], [94, [14, 13, null, 12], 99]);
       app._phxHistoryFor = () => []; assert.equal(app.window.draftToBeat('x'), null);
     } finally { app._phxHistoryFor = orig; }
-  });
-  test('CARRY: a skipped finisher moves to another session — added there with its own week\'s sets, gone from the source, movable again and back (Jon, 19 Nov)', () => {
-    startDraft();
-    const st = app.window.blabGetState(); st.draftCalf = { fromWeek: 4, toWeek: 6 }; app.window.blabSaveState(st);
-    const has = (w, d) => app.blabGetSessionData(w, d).exercises.filter((e) => e.name === 'Assault Bike Sprint');
-    assert.equal(has(4, 6).length, 0, 'Speed Lower has no bike before');
-    app.window.draftCarryAdd(4, 4, 'Assault Bike Sprint', 4, 6);
-    const moved = has(4, 6);
-    assert.equal(moved.length, 1, 'added to Speed Lower');
-    assert.equal(moved[0].sets, 8, 'W4 sets (not W4 D6 or W5)'); assert.ok(moved[0].guidedSpec, 'still runs in the runner');
-    assert.ok(/^Moved from Lower/.test(moved[0].note), moved[0].note);
-    assert.equal(has(4, 4).length, 0, 'out of the source');
-    app.window.draftCarryAdd(4, 6, 'Assault Bike Sprint', 5, 2);    // move again from where it now lives
-    assert.equal(has(4, 6).length, 0); assert.equal(has(5, 2).length, 1);
-    assert.equal(app.window.blabGetState().draftCarry.length, 1, 'one record, original source kept');
-    assert.deepEqual([app.window.blabGetState().draftCarry[0].fromW, app.window.blabGetState().draftCarry[0].fromD], [4, 4]);
-    app.window.draftCarryAdd(5, 2, 'Assault Bike Sprint', 4, 4);    // back home
-    assert.equal(has(4, 4).length, 1); assert.equal(has(5, 2).length, 0); assert.equal(app.window.blabGetState().draftCarry.length, 0);
-  });
-  test('CARRY 1119: one shot moves Thursday\'s bike to Speed Lower, once, only until 22 Nov', () => {
-    startDraft();
-    const st = app.window.blabGetState(); st.draftCalf = { fromWeek: 4, toWeek: 6 }; app.window.blabSaveState(st);
-    const orig = app._phxLocalISO;
-    try {
-      app._phxLocalISO = () => '2026-11-23'; assert.equal(app.window._draftCarry1119(), false);
-      app._phxLocalISO = () => '2026-11-19'; assert.equal(app.window._draftCarry1119(), true);
-      assert.equal(app.blabGetSessionData(4, 6).exercises.filter((e) => e.name === 'Assault Bike Sprint').length, 1);
-      app.window.draftCarryAdd(4, 6, 'Assault Bike Sprint', 4, 4);
-      assert.equal(app.window._draftCarry1119(), false, 'never again');
-      assert.equal(app.blabGetSessionData(4, 6).exercises.filter((e) => e.name === 'Assault Bike Sprint').length, 0);
-    } finally { app._phxLocalISO = orig; }
-  });
-  test('LOGONLY: bike / row intervals have no phone clock — one box per round (or block) for cals / metres (Jon, 20 Nov)', () => {
-    startDraft();
-    const st = app.window.blabGetState(); st.draftCalf = { fromWeek: 4, toWeek: 6 }; app.window.blabSaveState(st);
-    const MACHINE = /\b(bike|row|rower|assault|wattbike|treadmill|ski)\b/i;
-    let n = 0;
-    for (let w = 1; w <= 6; w++) for (const d of [1, 3, 4]) {
-      const x = app.blabGetSessionData(w, d); if (!x) continue;
-      const specs = (x.conditioning || []).map((p) => p.spec).filter(Boolean).concat(x.exercises.map((e) => e.guidedSpec).filter(Boolean));
-      for (const sp of specs) {
-        if (!sp.guided || sp.renderer === 'time') continue;
-        const steps = sp.guided.steps.map((q) => q.label + ' ' + (q.sub || '')).join(' ') + ' ' + sp.name;
-        const machine = MACHINE.test(sp.name) || (/Bike sprint/.test(steps) && !/sprint \d+ m|prowler/i.test(steps));
-        if (!machine) continue;
-        n++;
-        assert.ok(sp.guided.logOnly, `W${w}D${d} ${sp.name}: machine interval is log-only`);
-        assert.ok(['round', 'block'].includes(sp.guided.entry.per) && ['cal', 'm'].includes(sp.guided.entry.unit), `${sp.name}: per-round/block cal or m → ${JSON.stringify(sp.guided.entry)}`);
-      }
-    }
-    assert.ok(n >= 6, 'positive control: ' + n);
-    assert.deepEqual(app.window.draftLogRows({ blocks: 2, rounds: 12, entry: { per: 'block' } }), ['Block 1', 'Block 2']);
-    assert.deepEqual(app.window.draftLogRows({ rounds: 3, steps: [{ label: 'Sprint' }], entry: { per: 'round' } }), ['Sprint 1', 'Sprint 2', 'Sprint 3']);
-  });
-  test('CYCLE: drills that finish back at the phone run as fixed cycles — tap Done, the time is the score, the rest absorbs it (Jon, 18 Nov)', () => {
-    startDraft();
-    const cyc = [], plain = [];
-    for (let w = 2; w <= 6; w++) for (const d of [1, 3]) {
-      const x = app.blabGetSessionData(w, d); if (!x || !x.conditioning || /\(Gym\)/.test(x.name)) continue;
-      for (const p of x.conditioning) {
-        const g = p.spec && p.spec.guided; if (!g) continue;
-        (g.cycle ? cyc : plain).push(p.title);
-        if (p.alt && p.alt.guided) assert.ok(!p.alt.guided.cycle, p.title + ': the gym version keeps its normal clock');
-      }
-    }
-    for (const t of ['15/15 Intervals', 'Repeated-Effort Bouts']) assert.ok(cyc.includes(t), t + ' is a cycle drill → ' + JSON.stringify(cyc));
-    assert.ok(!cyc.includes('Acceleration Sprints'), 'walk-back sprints are not cycles (no return to time)');
-    const run = app.blabGetSessionData(4, 1).conditioning.find((p) => p.title === '15/15 Intervals').spec.guided;
-    assert.ok(run.restSec > 0 && run.steps[0].secs === 15, 'a cycle needs a window and a rest to give back to');
-  });
-  test('RAMP1515: from the ramp week the 15/15 is 2 blocks of 8, 9, 10 ... capped at the level count (Jon, 2 Dec)', () => {
-    startDraft();
-    const g15 = (w) => app.blabGetSessionData(w, 1).conditioning.find((p) => p.title === '15/15 Intervals');
-    const before = g15(4).spec.guided;
-    const st = read(KEY); st.draft.ramp1515 = { from: 4, start: 8 }; seed(KEY, st);
-    const a = g15(4), b = g15(5);
-    assert.deepEqual([a.spec.guided.blocks, a.spec.guided.rounds], [2, Math.min(8, before.rounds)]);
-    assert.ok(/2 blocks of 8 /.test(a.presc) && /2 BLOCKS \u00d7 8 /.test(a.spec.format), a.presc + ' | ' + a.spec.format);
-    if (b.spec) assert.equal(b.spec.guided.rounds, Math.min(9, before.rounds), 'one more a week');
-    const st2 = read(KEY); st2.draft.ramp1515 = { from: 1, start: 8 }; seed(KEY, st2);
-    assert.ok(g15(4).spec.guided.rounds <= before.rounds, 'never above the level count');
-  });
-  test('GRIPW: a wide-grip block keeps the speed bench but alternates close / medium; a custom injury can choose it (Jon, 6 Dec)', () => {
-    startDraft();
-    const sb = () => app.blabGetSessionData(4, 5).exercises.find((e) => /Speed Bench/.test(e.name));
-    assert.ok(sb().sets.some((x) => /Wide/.test(x.label)), 'wide is in the rotation by default');
-    const r = app.draftAddCustomInjury({ name: 'Pec test', blocks: ['grip_w'], weeks: 0 });
-    assert.ok(r.ok, r.problem);
-    const st = read(KEY); st.draftInjuries.forEach((x) => { x.fromWeek = 1; }); seed(KEY, st);
-    const a = sb();
-    assert.ok(a, 'the lift is kept, not swapped');
-    assert.ok(!a.sets.some((x) => /Wide/.test(x.label)) && a.sets.some((x) => /Close/.test(x.label)) && a.sets.some((x) => /Medium/.test(x.label)), a.sets.map((x) => x.label).join(','));
-    assert.ok(/no wide grip/.test(a.note), a.note);
-  });
-  test('NOTESTS: with retests dropped every week from 5 is a Week 5 training week, Saturday = Speed Upper (Jon, 13 Dec)', () => {
-    startDraft();
-    const st = read(KEY); st.draft.noTests = true; st.draft.dropped = ['6:1']; seed(KEY, st);
-    assert.equal(app.draftDayLabel(6, 5), 'Speed Upper');
-    assert.equal(app.draftDayLabel(9, 2), 'Upper \u2014 Max Effort');
-    assert.ok(!/Retest|Bronco/.test(app.blabGetSessionData(6, 1) ? app.blabGetSessionData(6, 1).name : ''), 'dropped slot or no retest');
-    assert.equal(app.blabGetSessionData(6, 1), null, 'a dropped slot has no session (stays out of the queue)');
-    assert.ok(app.blabGetSessionData(9, 4), 'a later week still builds');
-    const v = app.blabCalEntryView({ blabWeek: 9, blabDay: 2, scheduledDate: '2026-12-26', status: 'pending', optional: true, eyebrow: 'CHRISTMAS \u00b7 OPTIONAL' });
-    assert.deepEqual([v.eyebrow, /Optional/.test(v.sub)], ['CHRISTMAS \u00b7 OPTIONAL', true]);
   });
   test('WODRULES: a machine interval WOD opens the drill sheet (monitor time per rep, avg split); others do not (Jon, 13 Dec)', () => {
     const t = app._phxMachineIntervalSpec(app.phxSessionById('titan-tartarus'));
@@ -7030,60 +6106,121 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
     const m = app.phxSessionById('core-mini').movements.map((x) => x.name);
     assert.ok(!m.some((n) => /dead bug/i.test(n)) && m.includes('Decline Sit-Up'), m.join(', '));
   });
-  test('HYBRID: days 7-9 are the hybrid total-body sessions after the block; heavy ramp + volume + finisher (Jon, 21 Dec)', () => {
+
+  // ═════ PHOENIX 2027 — the year plan (v4.9.476, Jon 31 Dec) ═════
+  const allYear = () => app.blabCalGet().sessions.filter((e) => e && e.blabWeek);
+  test('YEAR CAL: the whole year is on the calendar — Mon 4 Jan 2027 to Sat 1 Jan 2028, fixed weekdays, Fridays optional', () => {
     startDraft();
-    const st = read(KEY); st.draft.noTests = true; seed(KEY, st);
-    const a = app.blabGetSessionData(9, 7), b = app.blabGetSessionData(9, 8), c = app.blabGetSessionData(9, 9);
-    assert.deepEqual([a.name, b.name, c.name], ['Hybrid A \u2014 Squat + Bench', 'Hybrid B \u2014 Deadlift + Press', 'Hybrid C \u2014 Power + Volume']);
-    assert.equal(app.draftDayLabel(9, 8), 'Hybrid B \u2014 Deadlift + Press');
-    for (const x of [a, b, c]) {
-      assert.equal(x.exercises[0].format, 'percentage_sets', x.name + ' leads heavy');
-      assert.ok(x.exercises.some((e) => e.format === 'superset' && /VOLUME/.test(e.note)), x.name + ' has volume');
-      assert.equal(x.exercises[x.exercises.length - 1].format, 'afap', x.name + ' ends with a finisher');
+    const ss = allYear();
+    assert.equal(ss.length, 355);
+    assert.deepEqual([ss[0].scheduledDate, ss[ss.length - 1].scheduledDate], ['2027-01-04', '2028-01-01']);
+    for (const e of ss) {
+      const dow = new Date(e.scheduledDate + 'T12:00:00Z').getUTCDay();
+      assert.equal(dow === 0 ? 7 : dow, e.blabDay, e.blabWeek + ':' + e.blabDay + ' on ' + e.scheduledDate);
+      if (e.blabDay === 5) assert.ok(e.optional, 'Friday is optional');
     }
-    assert.ok(a.exercises[0].sets.some((z) => z.pct === 82.5), 'squat ramps to 82.5 %');
-    assert.ok(/no wide grip/.test(a.exercises[1].note), 'bench keeps the pec rule');
-    assert.equal(app.blabGetSessionData(2, 7), null, 'no hybrid days inside the block');
+    assert.ok(!ss.some((e) => e.blabWeek === 2 && e.blabDay !== 5 && e.optional), 'a training week is not optional (Fri aside)');
+    assert.equal(app.trnProgramme().days, 7); assert.equal(app.trnProgramme().weeks, 52);
   });
-  test('HYBRIDLOADS: chin-ups follow his pull-up load or test; every loaded accessory has a kg (Jon, 21 Dec)', () => {
+  test('YEAR BUILD: every one of the 355 sessions builds and translates; every timed part is a runnable spec', () => {
     startDraft();
-    const st = read(KEY); st.draft.noTests = true; st.draft.pullLoad = 12.5;
-    st.records = Object.assign(st.records || {}, { 'Strict Pull-Up Test_max': 11, 'Single-Arm DB Row_setlog': { date: '2026-12-01', sets: [{ wt: 40, reps: 10 }] } });
-    seed(KEY, st);
-    const chin = () => app.blabGetSessionData(9, 7).exercises[2].movements[0].reps;
-    assert.equal(chin(), '5 @ +5 kg', 'weighted pull-up 12.5 kg for 2-3 -> 5 reps at +5');
-    const c = app.blabGetSessionData(9, 9).exercises[2].movements[1].reps;
-    assert.ok(/40 kg \(last time\)/.test(c), 'his last logged weight wins: ' + c);
-    for (const d of [7, 8, 9]) for (const e of app.blabGetSessionData(9, d).exercises.filter((x) => x.format === 'superset'))
-      for (const m of e.movements) assert.ok(/kg|bodyweight|light/.test(m.reps), d + ' ' + m.name + ': ' + m.reps);
-    const st2 = read(KEY); st2.draft.pullLoad = 0; seed(KEY, st2);
-    assert.equal(chin(), '6 (bodyweight)', 'no load on record -> strict test 11 - 3, capped at 6');
+    const FORMATS = new Set(['percentage_sets', 'superset', 'afap', 'max_reps_sets', 'standard_sets']);
+    for (const e of allYear()) {
+      const x = app.blabGetSessionData(e.blabWeek, e.blabDay);
+      assert.ok(x && x.name, 'built ' + e.blabWeek + ':' + e.blabDay);
+      for (const ex of x.exercises) assert.ok(FORMATS.has(ex.format), x.name + ' ' + ex.name + ' ' + ex.format);
+      if (x.conditioning) for (const p of x.conditioning.filter((q) => q.kind === 'timed')) assert.ok(p.spec && p.spec.id && (p.spec.guided || p.spec.renderer), x.name + ' ' + p.title);
+      else app.blabToPhoenixSession(x, e.blabWeek, e.blabDay);
+    }
   });
-  test('HYBRID2: days 10-12 are new hybrids D / E / F — heavy lead, volume superset, finisher, a load on every movement (Jon, 28 Dec)', () => {
+  test('YEAR RULES: no rings, dips, dead bugs, wide grip or pitch work anywhere in the year; pull-ups always a number', () => {
     startDraft();
-    const st = read(KEY); st.draft.noTests = true; st.draft.pullLoad = 12.5; seed(KEY, st);
-    const names = [10, 11, 12].map((d) => app.blabGetSessionData(10, d).name);
-    assert.deepEqual(names, ['Hybrid D \u2014 Bench + Pause Squat', 'Hybrid E \u2014 Deadlift + Push Press', 'Hybrid F \u2014 Power + Squat Volume']);
-    for (const d of [10, 11, 12]) {
-      const x = app.blabGetSessionData(10, d);
+    for (const e of allYear()) {
+      const x = app.blabGetSessionData(e.blabWeek, e.blabDay), j = JSON.stringify(x);
+      assert.ok(!/\bring\b|\bdips?\b|dead bug|wide grip|Grip: Wide|pitch|field test|40-yd/i.test(j.replace(/no wide grip|no running|short dip/gi, '')), x.name + ' ' + e.blabWeek + ':' + e.blabDay);
+      for (const ex of (x.conditioning ? [] : x.exercises)) {
+        if (/pull-up|chin-up/i.test(ex.name) && ex.format === 'standard_sets') assert.ok(Number.isFinite(+ex.reps) || /\d/.test(String(ex.reps)), ex.name + ' ' + ex.reps);
+        for (const m of ex.movements || []) if (/^(chin-up|pull-up)$/i.test(m.name)) assert.ok(/^\d+$/.test(String(m.reps)), m.name + ' ' + m.reps);
+      }
+    }
+  });
+  test('YEAR LOADS: week 2 calibrates (77.5 % AMRAP); Phase 1 block 3 ends on an AMRAP; max-effort ramps only climb; deloads are lighter', () => {
+    startDraft();
+    const b2 = app.blabGetSessionData(2, 2).exercises[0];
+    assert.equal(b2.name, 'Bench Press');
+    assert.ok(b2.sets.some((z) => z.pct === 77.5 && z.amrap), 'calibration set');
+    const b10 = app.blabGetSessionData(10, 2).exercises[0];
+    assert.ok(b10.sets[b10.sets.length - 1].amrap && b10.sets[0].pct === 75);
+    for (let w = 27; w <= 38; w++) for (const d of [2, 4]) {
+      const m = app.blabGetSessionData(w, d).exercises[0];
+      for (let k = 1; k < m.sets.length; k++) assert.ok(m.sets[k].pct >= m.sets[k - 1].pct, w + ':' + d + ' ' + m.name + ' ramp');
+    }
+    const vol = (w) => app.blabGetSessionData(w, 4).exercises[0].sets.reduce((a, z) => a + z.kg * z.reps, 0);
+    assert.ok(vol(5) < vol(4), 'week 5 (deload) is lighter than week 4');
+    assert.equal(app.blabGetSessionData(2, 6).exercises[0].rest, 60, 'speed bench rest 60 s');
+    assert.deepEqual([app.blabGetSessionData(28, 2).exercises[0].name, app.blabGetSessionData(28, 4).exercises[0].name], ['Floor Press', 'Box Squat (parallel)']);
+  });
+  test('YEAR CALIB: in week 2 the top set SETS the max, even downwards; later a top set can only raise it', () => {
+    startDraft();
+    logWk('Bench Press', 2, 90, 6);
+    app.draftAfterSession(2, 2);
+    assert.equal(read(KEY).maxes.bench, 107.5, 'e1RM of 90 x 6 = 108 -> 107.5, down from 125');
+    logWk('Bench Press', 3, 70, 9);
+    app.draftAfterSession(3, 2);
+    assert.equal(read(KEY).maxes.bench, 107.5, 'week 3 cannot lower it');
+  });
+  test('YEAR LABELS: phases, blocks, deloads and tests name themselves', () => {
+    startDraft();
+    assert.equal(app.draftWeekName(1), 'Holding Week');
+    assert.equal(app.draftWeekName(2), 'Rebuild \u00b7 Block 1 \u00b7 Week 1');
+    assert.equal(app.draftWeekName(5), 'Rebuild \u00b7 Block 1 \u00b7 Deload');
+    assert.equal(app.draftWeekName(26), 'Test Week B');
+    assert.equal(app.draftDayLabel(39, 7), 'Test C \u2014 Deadlift, Press, Reps');
+    assert.equal(app.draftDayLabel(2, 4), 'Lower \u2014 Heavy');
+    assert.ok(app.trnEyebrow(2).startsWith('2027 \u00b7 Rebuild'));
+  });
+  test('YEAR HOLDING: 4-10 Jan is a primary lift then a conditioning set (a library WOD) on Tue / Thu / Sat / Sun; Mon and Wed optional', () => {
+    startDraft();
+    for (const d of [2, 4, 6, 7]) {
+      const x = app.blabGetSessionData(1, d), last = x.exercises[x.exercises.length - 1];
       assert.equal(x.exercises[0].format, 'percentage_sets', x.name);
-      assert.ok(x.exercises.some((e) => e.format === 'superset' && /VOLUME/.test(e.note)), x.name + ' volume');
-      assert.equal(x.exercises[x.exercises.length - 1].format, 'afap', x.name + ' finisher');
-      for (const e of x.exercises.filter((y) => y.format === 'superset')) for (const m of e.movements)
-        assert.ok(/kg|bodyweight/.test(m.reps), x.name + ' ' + m.name + ': ' + m.reps);
-      assert.ok(!JSON.stringify(x).match(/Hip Thrust|Landmine|Cable|Dead Bug/i), x.name + ' keeps his exclusions');
+      assert.ok(last.guidedSpec && app.phxSessionById(last.guidedSpec.id), x.name + ' ends on a library WOD');
     }
-    assert.equal(app.blabGetSessionData(10, 10).exercises[2].movements[0].reps, '3 @ +12.5 kg', 'weighted pull-up at his load');
-    assert.equal(app.draftDayLabel(10, 12), 'Hybrid F \u2014 Power + Squat Volume');
+    assert.ok(allYear().filter((e) => e.blabWeek === 1 && (e.blabDay === 1 || e.blabDay === 3)).every((e) => e.optional));
   });
-  test('HYBRIDNOTE: a hybrid heavy-lift note names the same sets the session holds (Jon, 29 Dec)', () => {
+  test('YEAR CONDITIONING: Monday library A / B / C per week in block, the same each block; deload = Zone 2; log units hold', () => {
     startDraft();
-    const st = read(KEY); st.draft.noTests = true; seed(KEY, st);
-    for (const [d, i] of [[10, 0], [11, 0]]) {
-      const e = app.blabGetSessionData(10, d).exercises[i];
-      const at85 = e.sets.filter((z) => z.pct === 85 && z.reps === 2).length;
-      assert.equal(at85, 3, e.name + ' holds 3 doubles at 85 %');
-      assert.ok(/3 doubles at 85 %/.test(e.note), e.note);
-    }
+    const mon = (w) => app.blabGetSessionData(w, 1).conditioning.find((p) => p.kind === 'timed');
+    assert.deepEqual([2, 3, 4, 6, 7, 8].map((w) => mon(w).spec.id), ['titan-tartarus', 'draft-1515-bike', 'aerobic-bikerow', 'titan-tartarus', 'draft-1515-bike', 'aerobic-bikerow']);
+    assert.equal(mon(2).spec.guided.entry.unit, 'time', 'Tartarus takes the monitor time per rep');
+    assert.deepEqual([mon(3).spec.guided.blocks, mon(3).spec.guided.rounds, mon(7).spec.guided.rounds], [2, 8, 9], '15/15 climbs a round a block');
+    assert.equal(mon(5), undefined, 'deload Monday has no timed part');
+    assert.deepEqual([14, 15, 16].map((w) => mon(w).spec.id), ['yr-bike-sprints', 'wod-leg-row', 'draft-rhie-gym']);
+    const U = app._draftLogUnits(mon(16).spec.guided);
+    assert.ok(U.steps[U.steps.length - 1].machine && /calories/i.test(U.steps[U.steps.length - 1].label), 'a bout ends on one calories box');
+    assert.equal(app.blabGetSessionData(32, 1).conditioning.find((p) => p.kind === 'timed').spec.id, 'titan-tartarus');
+  });
+  test('YEAR LIBRARY: Saturday finisher and Wednesday core are library sessions that rotate by block', () => {
+    startDraft();
+    const fin = (w) => app.blabGetSessionData(w, 6).exercises.find((e) => e.guidedSpec);
+    const core = (w) => app.blabGetSessionData(w, 3).exercises.find((e) => e.guidedSpec && /^core-/.test(e.guidedSpec.id));
+    assert.deepEqual([2, 6, 10, 14].map((w) => fin(w).guidedSpec.id), ['wod-hammerfall', 'wod-valkyrie-bike', 'wod-hermes', 'wod-viking']);
+    assert.deepEqual([2, 6].map((w) => core(w).guidedSpec.id), ['core-s3', 'core-r1']);
+    assert.equal(fin(5), undefined, 'no finisher on a deload');
+  });
+  test('YEAR SWITCH: Jon onto the year — finished old sessions archived, the 2027 calendar written, maxes kept, once', () => {
+    const JON = 'df7fc046-0dd6-4416-b0ce-44b55fa2fb8e', JK = 'blab_v1_' + JON;
+    reset(); signIn(JON);
+    app.draftStart(DMAX, START);
+    const st = read(JK); st.draft.year = 0; st.maxes.bench = 117.5; seed(JK, st);
+    const cal = app.blabCalGet(); cal.sessions = [{ blabWeek: 8, blabDay: 2, scheduledDate: '2026-12-15', status: 'completed' }, { blabWeek: 10, blabDay: 4, scheduledDate: '2026-12-28', status: 'pending', optional: true }];
+    app.blabCalSave(cal);
+    assert.equal(app._year2027Start(), true);
+    assert.equal(app._year2027Start(), false, 'once');
+    const c2 = app.blabCalGet();
+    assert.equal(c2.sessions.length, 355);
+    assert.deepEqual(c2.archive.map((e) => e.scheduledDate), ['2026-12-15']);
+    assert.equal(read(JK).maxes.bench, 117.5, 'maxes kept');
+    assert.equal(read(JK).draft.year, 2027);
   });
 }

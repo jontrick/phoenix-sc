@@ -3557,7 +3557,7 @@ var sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{
 });
 
 // ====== VERSION / CACHE BUST ======
-var APP_VERSION='4.9.475';
+var APP_VERSION='4.9.476';
 // v4.9.453 — Jon 1 Dec: "Need to fix the fact sonnet version retired". The model was hard-coded as
 // claude-sonnet-4-5 in 9 places (coach, core / WOD builders, peptide + nutrition helpers); it is now
 // one constant, so the next retirement is a one-line change. Calls go through the phoenix-coach
@@ -8038,21 +8038,18 @@ var _TRN_BLAB_DESC = {
   days:4, weeks:12, gate48:true,
   labels:['','Upper Body','Lower Body','Upper Body — Chins','Lower Power']
 };
+// v4.9.476 — the 2027 year plan runs under the 'draft' programme id (state and history keep their keys).
 var _TRN_DRAFT_DESC = {
-  id:'draft', short:'DRAFT', name:'Road to Draft Day', sub:'Road to Draft Day · Block 1',
-  days:6, weeks:6, gate48:false,
-  labels:['','Conditioning','Upper — Max Effort','Sprint & Power','Lower — Max Effort','Speed Upper','Speed Lower']
+  id:'draft', short:'2027', name:'Phoenix 2027', sub:'Phoenix 2027 · Strength + Shred',
+  days:7, weeks:52, gate48:false,
+  labels:['','Conditioning','Upper — Heavy','Speed & Power','Lower — Heavy','Recovery','Upper — Volume & Speed','Lower — Power']
 };
 
 // The ONE place that answers "which programme is this state running". Every site that
 // used to hard-code 4 days / 12 weeks / the BLAB labels asks this instead.
 window.trnProgramme = function(s){
   if(s === undefined){ try { s = window.blabGetState(); } catch(_e){ s = null; } }
-  if(s && s.programme === 'draft'){
-    // v4.9.448 — a block whose testing was pushed back is that many weeks longer.
-    var _ext = s.draft && s.draft.extend && parseInt(s.draft.extend.weeks, 10) || 0;
-    return _ext > 0 ? Object.assign({}, _TRN_DRAFT_DESC, { weeks: 6 + _ext }) : _TRN_DRAFT_DESC;
-  }
+  if(s && s.programme === 'draft') return _TRN_DRAFT_DESC;
   return _TRN_BLAB_DESC;
 };
 window.trnIsDraft = function(s){ return window.trnProgramme(s).id === 'draft'; };
@@ -8065,12 +8062,12 @@ window.trnDayLabel = function(week, day, s){
 // Eyebrow text used on Today / calendar cards, e.g. "DRAFT · Week 2".
 window.trnEyebrow = function(week, s){
   var p = window.trnProgramme(s);
-  if(p.id === 'draft') return 'DRAFT · ' + window.draftWeekName(week);
+  if(p.id === 'draft') return '2027 · ' + window.draftWeekName(week);
   return 'BLAB · Week ' + week;
 };
 
 // ── dates ────────────────────────────────────────────────────────────────────
-var _DRAFT_DAY_OFFSET = [null, 0, 1, 2, 3, 5, 6];
+var _DRAFT_DAY_OFFSET = [null, 0, 1, 2, 3, 4, 5, 6];   // v4.9.476 — Mon..Sun = 1..7
 function _draftISO(d){
   var m = d.getMonth() + 1, dd = d.getDate();
   return d.getFullYear() + '-' + (m < 10 ? '0' : '') + m + '-' + (dd < 10 ? '0' : '') + dd;
@@ -8104,7 +8101,7 @@ window.draftWeekForDate = function(startMonday, iso){
   var a = _draftParseISO(startMonday), b = _draftParseISO(iso);
   if(!a || !b) return 1;
   var w = Math.floor(Math.round((b.getTime() - a.getTime()) / 86400000) / 7) + 1;
-  return Math.max(1, Math.min(6, w));
+  return Math.max(1, Math.min(52, w));
 };
 // The Draft week right now: the later of the logged position and the calendar week.
 // A skipped Sunday never closes the week in state, but the calendar still moves on.
@@ -8119,9 +8116,7 @@ window.draftCurrentWeek = function(s){
   }
   return Math.min(6, w);
 };
-window.draftWeekName = function(week){
-  return (week <= 1) ? 'Test Week' : ('Week ' + (week - 1) + ' of 5');
-};
+window.draftWeekName = function(week){ return window._yearWeekName(week); };
 // v4.9.448 — the calendar's week number is not always the programme week: after "push testing back"
 // the extra weeks repeat Week 5 and the old Week 6 becomes 6 + N. draftDayLabel takes the CALENDAR
 // week; _draftDayLabelRaw takes the programme (content) week.
@@ -8129,25 +8124,7 @@ window.draftDayLabel = function(week, day){
   var cw = window._draftContentWeek(week, day);
   return window._draftDayLabelRaw(cw.w, cw.d);
 };
-window._draftDayLabelRaw = function(week, day){
-  if(week === 1){
-    if(day === 5) return 'Lift Test — Squat, Clean, Bench';
-    if(day === 6) return 'Lift Test — Deadlift, Press, Reps';
-    return '';
-  }
-  if(week === 5 && day === 5) return 'Retest A — Squat, Clean, Bench';
-  if(day === 7) return 'Hybrid A \u2014 Squat + Bench';     // v4.9.469
-  if(day === 8) return 'Hybrid B \u2014 Deadlift + Press';   // press = strict overhead press (v4.9.470)
-  if(day === 9) return 'Hybrid C \u2014 Power + Volume';
-  if(day === 10) return 'Hybrid D \u2014 Bench + Pause Squat';     // v4.9.474
-  if(day === 11) return 'Hybrid E \u2014 Deadlift + Push Press';
-  if(day === 12) return 'Hybrid F \u2014 Power + Squat Volume';
-  if(week === 6){
-    if(day === 5) return 'Retest — Field Combine';
-    if(day === 6) return 'Retest B — Deadlift, Press, Reps';
-  }
-  return _TRN_DRAFT_DESC.labels[day] || ('Day ' + day);
-};
+window._draftDayLabelRaw = function(week, day){ return window._yearDayLabel(week, day); };
 
 // ── state helpers ────────────────────────────────────────────────────────────
 function _draftDefaults(){
@@ -8201,7 +8178,12 @@ var _DRAFT_LIFT_MAP = {
   'Front Squat':                     { lift:'squat',    ratio:0.82 },
   'Back Squat — Heavy Single':  { lift:'squat',    ratio:1 },
   'Deadlift — Heavy Doubles':   { lift:'deadlift', ratio:1 },
-  'Strict Press':                    { lift:'press',    ratio:1 }
+  'Strict Press':                    { lift:'press',    ratio:1 },
+  // v4.9.476 — the 2027 plan trains the real lifts by name. Weeks 2 and 13 are calibration (see draftAfterSession).
+  'Bench Press':                     { lift:'bench',    ratio:1 },
+  'Back Squat':                      { lift:'squat',    ratio:1 },
+  'Deadlift':                        { lift:'deadlift', ratio:1 },
+  'Power Clean':                     { lift:'clean',    ratio:1 }
 };
 window.draftE1RM = function(wt, reps){
   wt = parseFloat(wt) || 0; reps = parseInt(reps, 10) || 0;
@@ -8227,29 +8209,7 @@ function _draftLibName(id){
 }
 
 // ── schedule: every session + the PHX_LIB add-ons, on fixed weekdays ─────────
-window.draftSchedule = function(startMonday){
-  var sessions = [], customs = [];
-  for(var w = 1; w <= 6; w++){
-    for(var d = 1; d <= 6; d++){
-      if(w === 1 && d < 5) continue;               // test week is Sat + Sun only
-      sessions.push({ blabWeek:w, blabDay:d, scheduledDate:window.draftDateFor(startMonday, w, d), status:'pending' });
-    }
-    var t = w - 1;                                  // training week
-    if(t === 1){
-      // v4.9.378 — Jon 5 Nov: field tests split from the gym session, and "this weekend
-      // only" no Phoenix Core / WOD add-ons.
-      var fsat = window.draftDateFor(startMonday, w, 5);
-      customs.push({ id:'draft-' + fsat + '-field', cat:'TEST', libId:'draft-field-tests', label:'Field Tests', scheduledDate:fsat, status:'pending', draft:true });
-    }
-    if(t >= 2 && t <= 4){
-      var sat = window.draftDateFor(startMonday, w, 5), sun = window.draftDateFor(startMonday, w, 6);
-      var core = _DRAFT_CORE_ROTATION[t - 1], wod = _DRAFT_WOD_ROTATION[t - 1];
-      customs.push({ id:'draft-' + sat + '-' + core, cat:'CORE', libId:core, label:_draftLibName(core), scheduledDate:sat, status:'pending', draft:true });
-      customs.push({ id:'draft-' + sun + '-' + wod,  cat:'WOD',  libId:wod,  label:_draftLibName(wod),  scheduledDate:sun, status:'pending', draft:true });
-    }
-  }
-  return { sessions:sessions, customs:customs };
-};
+window.draftSchedule = function(){ return window.yearSchedule(); };   // v4.9.476 — the whole 2027 year
 
 // ── the session generator ────────────────────────────────────────────────────
 // Returns the BLAB session shape: {name, week, day, duration_min, exercises:[...]},
@@ -8527,12 +8487,9 @@ window.draftGetSessionData = function(week, day, s){
   s = s || window.blabGetState();
   if(!s) return null;
   if(s.draft && Array.isArray(s.draft.dropped) && s.draft.dropped.indexOf(week + ':' + day) >= 0) return null;   // v4.9.462
-  var calf = window._draftCalfOn(s, (day === 'field') ? 2 : week);
-  var _cw = (day === 'field') ? { w: week, d: day } : window._draftContentWeek(week, day, s);
-  var o = window._draftGetSessionRaw(_cw.w, _cw.d, s, calf, week);
-  if(calf) o = window._draftCalfSwap(o);
-  if(day !== 'field') o = window._draftInjurySwap(o, s, week);
-  return (day === 'field') ? o : window._draftApplyCarry(o, week, day, s);
+  var o = window._yearSession(week, day, s);   // v4.9.476 — the 2027 year plan
+  o = window._draftInjurySwap(o, s, week);
+  return window._draftApplyCarry(o, week, day, s);
 };
 // v4.9.448 — PUSH TESTING BACK. Jon 24 Nov: "I'm going to have to put back the re testing as I am
 // concerned about the pec/shoulder ... push testing 2 weeks ... how can I manage this in app -
@@ -8541,20 +8498,7 @@ window.draftGetSessionData = function(week, day, s){
 // s.draft.extend = { after: 5, weeks: N }. Calendar weeks 1-4 are programme weeks 1-4. Calendar weeks
 // 5 .. 5+N are Week 5 — except their Saturday, which is Week 4's Saturday (Speed Upper) until the last
 // of them, which is Retest A. Calendar week 6+N .. is programme week 6 (taper + tests).
-window._draftContentWeek = function(week, day, s){
-  week = parseInt(week, 10); day = parseInt(day, 10);
-  if(s === undefined){ try { s = window.blabGetState(); } catch(_e){ s = null; } }
-  // v4.9.462 — TESTING DROPPED. Jon 13 Dec chose "Drop them" for the retests: s.draft.noTests = true. Every
-  // calendar week from 5 on is a Week 5 training week, and its Saturday is Week 4's Speed Upper. No retests.
-  if(s && s.draft && s.draft.noTests && week >= 5) return (day === 5) ? { w: 4, d: 5 } : { w: 5, d: day };
-  var ex = s && s.draft && s.draft.extend, N = ex ? (parseInt(ex.weeks, 10) || 0) : 0, A = ex ? (parseInt(ex.after, 10) || 5) : 5;
-  if(!(N > 0) || !(week >= A)) return { w: week, d: day };
-  if(week <= A + N){
-    if(day === 5 && week < A + N) return { w: A - 1, d: 5 };
-    return { w: A, d: day };
-  }
-  return { w: week - N, d: day };
-};
+window._draftContentWeek = function(week, day){ return { w: parseInt(week, 10), d: parseInt(day, 10) }; };   // v4.9.476 — one calendar, no remapping
 // The plan for pushing testing back `n` weeks, without changing anything (the sheet previews it).
 window.draftPushTestsPlan = function(n){
   var s = window.blabGetState();
@@ -8754,6 +8698,29 @@ window._draftHybrid1229 = function(){
     return true;
   } catch(_e){ if(typeof _phxRecordWriteError === 'function') _phxRecordWriteError('draft.hybrid1229', _e, {}); return false; }
 };
+// v4.9.476 — Jon only, once: onto the 2027 year plan. Everything he logged stays: maxes, records, scores, pull
+// load. The old plan's calendar entries move to cal.archive (their week/day numbers belong to the old plan and
+// would collide with the year's); every unfinished old custom goes; the whole 2027 calendar is written.
+window._year2027Start = function(){
+  try {
+    var uid = currentSession && currentSession.user && currentSession.user.id;
+    if(uid !== 'df7fc046-0dd6-4416-b0ce-44b55fa2fb8e') return false;
+    var s = window.blabGetState(); if(!s || s.programme !== 'draft' || !s.draft || s.draft.year === 2027) return false;
+    var cal = window.blabCalGet() || {};
+    var arch = Array.isArray(cal.archive) ? cal.archive : [];
+    (cal.sessions || []).forEach(function(e){ if(e && e.status === 'completed') arch.push(Object.assign({ plan: 'draft-2026' }, e)); });
+    var customs = (cal.customs || []).filter(function(c){ return c && c.status === 'completed'; });
+    if(Array.isArray(s.draft.changes)) s.draft.changes.push({ date: _phxLocalISO(), text: 'Started Phoenix 2027' });
+    ['extend', 'noTests', 'dropped', 'ramp1515', 'calfUntil', 'combineOff'].forEach(function(k){ delete s.draft[k]; });
+    s.draft.year = 2027; s.draft.startMonday = YEAR_START;
+    s.week = 1; s.last_completed_day = 0; s.last_completed_date = null;
+    window.blabSaveState(s);
+    var sched = window.yearSchedule();
+    window.blabCalSave({ sessions: sched.sessions, customs: customs, archive: arch });
+    if(typeof renderTodayScreen === 'function') try { renderTodayScreen(); } catch(_r){}
+    return true;
+  } catch(_e){ if(typeof _phxRecordWriteError === 'function') _phxRecordWriteError('year.start', _e, {}); return false; }
+};
 // The Adjust Plan sheet, from the Programme calendar. Each control does one thing in the app, so a
 // change to the plan never needs a developer: move a session (tap / drag), push testing back, end a
 // restriction mode.
@@ -8916,633 +8883,420 @@ window._draftCarry1119 = function(){
     return true;
   } catch(_e){ if(typeof _phxRecordWriteError === 'function') _phxRecordWriteError('draft.carry1119', _e, {}); return false; }
 };
-window._draftGetSessionRaw = function(week, day, s, calf, calWeek){
-  var _field = (day === 'field');          // v4.9.378 — the split-off field-test session
-  week = parseInt(week, 10); day = _field ? 5 : parseInt(day, 10);
-  if(!(week >= 1 && week <= 6 && day >= 1 && day <= 12)) return null;
-  if(day >= 7 && week < 5) return null;   // v4.9.469 — hybrid days 7-9 (v4.9.474: 10-12) exist only after the block
-  var D = _draftOf(s);
-  var t = week - 1;                       // training week 1..5 (0 = test week)
-  var P = window.blabPct;
-  function kgOf(lift, pct){ var m = _draftMax(s, lift); return m.kg ? P(m.kg, pct) : 0; }
-  function estNote(lift){ return _draftMax(s, lift).est ? ' Load is an ESTIMATE until you test this lift.' : ''; }
-  function ramp(lift, pcts, reps, topAmrap){
-    var m = _draftMax(s, lift).kg;
-    return pcts.map(function(p, i){
-      return { pct:p, kg:P(m, p), reps:(Array.isArray(reps) ? reps[i] : reps), amrap:!!topAmrap && i === pcts.length - 1 };
+// ════ PHOENIX 2027 — THE YEAR PLAN (v4.9.476) ════════════════════════════════════════════
+// Jon 31 Dec 2026: "lets build this into the app day by day full year - remove anything that is residual
+// from other plans/sessions then do this fully i want the first proper week to start monday 11th jan ...
+// holding pattern for the week back - probably mostly crossfit football/wod style with a primary lift then
+// conditioning sets from 4th - 10th". He chose: NO test week (week 2's top sets calibrate the maxes), the
+// holding week built, the old plans' code removed. Spec = the doc "Jon — 2027 Training Year (Strength +
+// Shred)". Week 1 = Mon 4 Jan 2027 (holding); weeks 2-52 = the doc's weeks. Day 1..7 = Mon..Sun.
+// Standing rules kept: bench close / medium grip; no dead bugs; no rings; no pitch work until under 100 kg
+// (treadmill is fine); pull-ups always a set number; carries ticked per 25 m; every movement shows a load.
+var YEAR_START = '2027-01-04';
+var _YEAR_DAY = ['', 'Conditioning', 'Upper \u2014 Heavy', 'Speed & Power', 'Lower \u2014 Heavy', 'Recovery', 'Upper \u2014 Volume & Speed', 'Lower \u2014 Power'];
+var _YEAR_CORE = ['core-s3', 'core-r1', 'core-s1', 'core-r2', 'core-mini', 'core-r3'];
+var _YEAR_FINISH = ['wod-hammerfall', 'wod-valkyrie-bike', 'wod-hermes', 'wod-viking', 'wod-centurion'];
+// Phase, block (0-based within the phase), week in block (4 = deload) for a plan week.
+window._yearPhase = function(w){
+  w = parseInt(w, 10);
+  if(!(w >= 1 && w <= 52)) return null;
+  if(w === 1) return { ph: 0, name: 'Holding Week', gb: 0 };
+  if(w <= 13) return { ph: 1, name: 'Rebuild', b: Math.floor((w - 2) / 4), wib: (w - 2) % 4 + 1, gb: Math.floor((w - 2) / 4) };
+  if(w <= 25) return { ph: 2, name: 'Strength', b: Math.floor((w - 14) / 4), wib: (w - 14) % 4 + 1, gb: 3 + Math.floor((w - 14) / 4) };
+  if(w === 26) return { ph: 2, name: 'Strength', test: 'B', gb: 5 };
+  if(w <= 38) return { ph: 3, name: 'Power + Speed', b: Math.floor((w - 27) / 4), wib: (w - 27) % 4 + 1, gb: 6 + Math.floor((w - 27) / 4) };
+  if(w === 39) return { ph: 3, name: 'Power + Speed', test: 'C', gb: 8 };
+  if(w <= 47) return { ph: 4, name: 'Peak', b: Math.floor((w - 40) / 4), wib: (w - 40) % 4 + 1, gb: 9 + Math.floor((w - 40) / 4) };
+  if(w === 48) return { ph: 4, name: 'Peak', singles: true, gb: 10 };
+  if(w === 49) return { ph: 4, name: 'Peak', taper: true, gb: 10 };
+  if(w === 50) return { ph: 4, name: 'Peak', test: 'D', gb: 10 };
+  return { ph: 5, name: 'Christmas', gb: 10 };
+};
+// Which days of a week have a session, and which are optional. Mon..Sun = 1..7.
+window._yearDays = function(w){
+  var P = window._yearPhase(w); if(!P) return [];
+  if(P.ph === 0) return [{ d: 1, opt: true }, { d: 2 }, { d: 3, opt: true }, { d: 4 }, { d: 6 }, { d: 7 }];
+  if(P.ph === 5) return [{ d: 2, opt: true }, { d: 4, opt: true }, { d: 6, opt: true }];
+  return [{ d: 1 }, { d: 2 }, { d: 3 }, { d: 4 }, { d: 5, opt: true }, { d: 6 }, { d: 7 }];
+};
+window._yearDayLabel = function(w, d){
+  var P = window._yearPhase(w); if(!P) return '';
+  w = parseInt(w, 10); d = parseInt(d, 10);
+  if(P.test){
+    if(d === 6) return 'Test ' + P.test + ' \u2014 Squat, Clean, Bench';
+    if(d === 7) return 'Test ' + P.test + ' \u2014 Deadlift, Press, Reps';
+    if(d === 3) return 'Test ' + P.test + ' \u2014 Gym Power Tests';
+  }
+  if(P.ph === 0) return ['', 'Conditioning', 'Bench + Conditioning', 'Speed & Power', 'Squat + Conditioning', '', 'Press + Conditioning', 'Deadlift + Conditioning'][d] || '';
+  if(P.ph === 5) return ({ 2: 'Easy Strength A', 4: 'Easy Strength B', 6: 'Easy Strength C' })[d] || '';
+  return _YEAR_DAY[d] || '';
+};
+window._yearWeekName = function(w){
+  var P = window._yearPhase(w); if(!P) return 'Week ' + w;
+  if(P.ph === 0) return 'Holding Week';
+  if(P.test) return 'Test Week ' + P.test;
+  if(P.ph === 5) return 'Christmas';
+  if(P.singles) return 'Peak \u00b7 Singles';
+  if(P.taper) return 'Peak \u00b7 Taper';
+  return P.name + ' \u00b7 Block ' + (P.b + 1) + ' \u00b7 ' + (P.wib === 4 ? 'Deload' : 'Week ' + P.wib);
+};
+window.yearDateFor = function(w, d){ return _draftAddDays(YEAR_START, (w - 1) * 7 + (d - 1)); };
+// Plan week for a date, 1..52 (clamped).
+window.yearWeekForDate = function(iso){
+  var a = _draftParseISO(YEAR_START), b = _draftParseISO(iso);
+  if(!a || !b) return 1;
+  return Math.max(1, Math.min(52, Math.floor(Math.round((b.getTime() - a.getTime()) / 86400000) / 7) + 1));
+};
+// The whole year as calendar entries.
+window.yearSchedule = function(){
+  var out = [];
+  for(var w = 1; w <= 52; w++){
+    window._yearDays(w).forEach(function(x){
+      var e = { blabWeek: w, blabDay: x.d, scheduledDate: window.yearDateFor(w, x.d), status: 'pending' };
+      if(x.opt) e.optional = true;
+      out.push(e);
     });
   }
-  function flat(lift, n, pct, reps){
-    var out = [], m = _draftMax(s, lift).kg;
-    for(var i = 0; i < n; i++) out.push({ pct:pct, kg:P(m, pct), reps:reps, amrap:false });
-    return out;
-  }
-  // v4.9.384 — pull-up prescriptions are always a number, from the strict pull-up test.
-  function _draftPullMax(st){ var r = (st && st.records) || {}; return parseInt(r['Strict Pull-Up Test_max'], 10) || 0; }
-  function _draftPullReps(st){ var m = _draftPullMax(st); return m ? Math.max(1, m - 2) : 5; }
-  // v4.9.359 — movements named here carry no load: shown as BW, no kg box.
-  var _BW = /pull-up|chin-up|push-up|dip|nordic|ab wheel|knee raise|leg raise|copenhagen|plank|burpee|box jump|broad jump|bound|hop/i;
+  return { sessions: out, customs: [] };
+};
+
+window._yearSession = function(w, d, s){
+  w = parseInt(w, 10); d = parseInt(d, 10);
+  var P = window._yearPhase(w); if(!P) return null;
+  if(!window._yearDays(w).some(function(x){ return x.d === d; })) return null;
+  var D = _draftOf(s), R = (s && s.records) || {}, PC = window.blabPct;
+  var deload = P.wib === 4, wib = P.wib || 1;
+  function M(lift){ return _draftMax(s, lift).kg; }
+  function estNote(lift){ return _draftMax(s, lift).est ? ' Load is an ESTIMATE until a top set sets it.' : ''; }
+  function set1(lift, pct, reps, amrap){ return { pct: pct, kg: PC(M(lift), pct), reps: reps, amrap: !!amrap }; }
+  function ramp(lift, pcts, reps){ return pcts.map(function(p, i){ return set1(lift, p, Array.isArray(reps) ? reps[i] : reps); }); }
+  function flat(lift, n, pct, reps){ var o = []; for(var i = 0; i < n; i++) o.push(set1(lift, pct, reps)); return o; }
+  function lastAmrap(a){ a[a.length - 1].amrap = true; return a; }
+  var _BW = /pull-up|chin-up|push-up|copenhagen|plank|burpee|box jump|broad jump/i;
   function SS(name, sets, rest, an, ar, bn, br, note){
-    return { name:name, format:'superset', sets:sets, rest:rest,
-             movements:[{name:an, reps:ar, bw:_BW.test(an) && !/weighted/i.test(an)},{name:bn, reps:br, bw:_BW.test(bn) && !/weighted/i.test(bn)}], note:note || '' };
+    return { name: name, format: 'superset', sets: sets, rest: rest,
+             movements: [{ name: an, reps: ar, bw: _BW.test(an) && !/weighted/i.test(an) }, { name: bn, reps: br, bw: _BW.test(bn) && !/weighted/i.test(bn) }], note: note || '' };
   }
   function std(name, sets, reps, note, extra){
-    var o = { name:name, format:'standard_sets', sets:sets, reps:reps, note:note || '' };
+    var o = { name: name, format: 'standard_sets', sets: sets, reps: reps, note: note || '' };
+    if(_BW.test(name) && !/weighted/i.test(name)) o.bodyweight = true;
     if(extra) Object.keys(extra).forEach(function(k){ o[k] = extra[k]; });
     return o;
   }
-  function result(name, unit, note){
-    return std(name, 1, 'Best attempt', note, { result_capture:true, result_decimal:true, result_unit:unit });
+  function pctEx(name, sets, rest, note, lift){ return { name: name, format: 'percentage_sets', rest: rest, sets: sets, note: note + estNote(lift) }; }
+  function result(name, unit, note){ return std(name, 1, 'Best attempt', note, { result_capture: true, result_decimal: true, result_unit: unit }); }
+  function sess(name, mins, exs){ return { name: name, week: w, day: d, duration_min: mins, exercises: exs }; }
+  // Loads for accessories: his last logged top weight for that movement, else an estimate from his maxes.
+  function lastWt(n){ var b = R[n + '_setlog'], x = 0; ((b && b.sets) || []).forEach(function(r){ var v = parseFloat(r && r.wt); if(v > x) x = v; }); return x || parseFloat(R[n + '_wt']) || 0; }
+  function ld(n, reps, lift, f, each){
+    var lw = lastWt(n), k = lw || (M(lift) ? _draftR25(M(lift) * f) : 0);
+    return reps + (k ? ' @ ' + k + ' kg' + (each ? ' each' : '') + (lw ? ' (last time)' : '') : '');
   }
-  // v4.9.360 — Jon 2 Nov: no chin-ups in the finishers "for now". DB renegade rows hold
-  // the pull. Finishers only — the weighted pull-up and the Saturday pair are unchanged.
-  // v4.9.391 — Jon 10 Nov: no rings (no access, not at ring-dip level yet). Bench dips
-  // with feet on the floor and a barbell inverted row (bar in the rack) replace them.
-  function afap(name, sets, rest, movs, note){
-    return { name:name, format:'afap', sets:sets, rest:rest, has_load:false, suggested_load:0, movements:movs,
-             _timeRecordKey:name + '_time', prev_best:(s.records && s.records[name + '_time']) || 0, note:note || '' };
-  }
-  function sess(name, mins, exs){ return { name:name, week:week, day:day, duration_min:mins, exercises:exs }; }
-  var LC = Math.max(1, Math.min(5, D.level.cond || 2));
-  var LS = Math.max(1, Math.min(5, D.level.sprint || 2));
-  var adjU = D.speedAdj.upper || 0, adjL = D.speedAdj.lower || 0;
-  function clampPct(x){ return Math.max(40, Math.min(70, x)); }
-  // The field combine, used by the Sat 7 Nov baseline (week 2) and the retest (week 6).
-  // v4.9.379 — Jon 7 Nov, on the field: distances in metres, first thing in each note.
-  function fieldTests(){
-    return [
-      std('Combine Warm-up', 1, '15 min', 'CONE SETUP FIRST (v4.9.432): 40-yd: start line + a cone at 36.6 m. 5-10-5: three lines 4.57 m apart. 3-Cone: an L of 3 cones, 4.57 m apart. Then jog, dynamic mobility, A-skips, 4 build-up runs to 90%. Jumps and sprints FIRST, while you are fresh.'),
-      result('Vertical Jump (cm)', 'cm', 'Record best of 3. Jump touch minus standing reach. NFL linebacker average is about 86 cm.'),
-      result('Broad Jump (cm)', 'cm', 'Record best of 3. Two-foot take-off, landing must be held. Linebacker average is about 297 cm.'),
-      result('40-yd Dash (sec)', 'sec', 'MARK OUT 36.6 m (40 yd). Record best of 2 from a 3-point start, full rest between. Linebacker average 4.75 s.'),
-      result('5-10-5 Shuttle (sec)', 'sec', 'MARK OUT 3 lines 4.57 m apart (5 yd). Start on the middle line: 4.57 m one way, 9.14 m back, 4.57 m through the middle. Best of 2, one each direction. Linebacker average 4.28 s.'),
-      result('3-Cone Drill (sec)', 'sec', 'MARK OUT 3 cones in an L, each 4.57 m apart (5 yd). Best of 2. Linebacker average 7.13 s.')
-    ];
-  }
-
-  // ════ HYBRID TOTAL BODY (days 7-9) — v4.9.469 ═══════════════════════════════
-  // Jon 21 Dec (London, between blocks): "tomorrow morning, Thursday morning and maybe Sunday will be the
-  // sessions this week - I kind of want hybrid total body sessions ... combo of high load and volume work".
-  // Each: one heavy main lift (ramp to 82.5 %), a second barbell lift, a heavy superset, a volume superset,
-  // a short finisher. Pec / shoulder rule kept: bench close / medium grip only. (Overhead press OK — Jon, v4.9.470.)
-  if(day >= 7){
-    // v4.9.471 — Jon 21 Dec: "You need to reference where I'm at for chin ups as 6 reps weighted may be too much
-    // and you should be prescribing loads here too". Every loaded movement gets a number: his last logged top
-    // weight for that movement if he has one, else an estimate from his maxes (each hand for dumbbells).
-    var _rec = (s && s.records) || {};
-    var lastWt = function(n){
-      var b = _rec[n + '_setlog'], w = 0;
-      ((b && b.sets) || []).forEach(function(x){ var v = parseFloat(x && x.wt); if(v > w) w = v; });
-      return w || parseFloat(_rec[n + '_wt']) || 0;
-    };
-    var est = function(lift, f){ var m = _draftMax(s, lift).kg; return m ? _draftR25(m * f) : 0; };
-    var ld = function(n, reps, lift, f, each){
-      var w = lastWt(n), k = w || est(lift, f);
-      return reps + (k ? ' @ ' + k + ' kg' + (each ? ' each' : '') + (w ? ' (last time)' : '') : '');
-    };
-    // Chin-ups from where he is: the weighted pull-up load is for 2-3 reps, so 5 reps is about 7.5 kg less;
-    // with no load on record, the strict pull-up test sets bodyweight reps (max - 3).
-    var _pm = _draftPullMax(s), _pl = parseFloat(D.pullLoad) || 0, _chinLast = lastWt('Weighted Chin-Up');
-    var chinKg = _chinLast || (_pl > 0 ? Math.max(0, _draftR25(_pl - 7.5)) : 0);
-    var chinReps = chinKg > 0 ? '5 @ +' + chinKg + ' kg' + (_chinLast ? ' (last time)' : '')
-                              : (_pm ? Math.max(3, Math.min(6, _pm - 3)) + ' (bodyweight)' : '5 (bodyweight)');
-    var chinNote = 'Chin-ups set from ' + (_chinLast ? 'your last weighted chin-ups' : _pl > 0 ? 'your weighted pull-up (+' + _pl + ' kg for 2-3 reps)' : _pm ? 'your strict pull-up test (' + _pm + ' reps)' : 'a safe default') + '. Every rep clean, or drop the load.';
-    // v4.9.474 — Jon 28 Dec: "plan for tomorrow - prob get another 3 sessions in this week" → NEW hybrids D / E / F
-    // (Tue 29, Thu 31, Sat 2). Kept from last week: no wide grip, overhead press OK, Pendlay row, no hip thrust /
-    // landmine / cable / box / high bench, chin-ups from his pull-up data, loads on every movement.
-    var pullTxt3 = _pl > 0 ? '3 @ +' + _pl + ' kg' : (_pm ? Math.max(3, _pm - 3) + ' (bodyweight)' : '5 (bodyweight)');
-    var bwPull = (_pm ? Math.max(3, _pm - 3) : 5) + ' (bodyweight)';
-    if(day === 10) return sess('Hybrid D \u2014 Bench + Pause Squat', 70, [
-      // v4.9.475 — Jon 29 Dec, mid-session: "today's bench loads don't match in the session to the description".
-      // The note said 3 doubles at 85 % over sets that held two. Sets now hold three; note names every set.
-      { name:'Bench Press', format:'percentage_sets', rest:180, sets:ramp('bench', [70, 77.5, 82.5, 85, 85, 85], [5, 3, 2, 2, 2, 2]),
-        note:'HIGH LOAD. 70 % \u00d7 5, 77.5 % \u00d7 3, 82.5 % \u00d7 2, then 3 doubles at 85 %. Close or medium grip only. 3 min rest.' + estNote('bench') },
-      { name:'Pause Back Squat', format:'percentage_sets', rest:150, sets:flat('squat', 4, 72.5, 4),
-        note:'2-second pause in the bottom, stay tight, drive up. 2.5 min rest.' + estNote('squat') },
-      SS('Weighted Pull-Up / DB Reverse Lunge', 4, 90, 'Weighted Pull-Up', pullTxt3, 'DB Reverse Lunge', ld('DB Reverse Lunge', '8 / leg', 'squat', 0.15, true),
-        'Heavy pair. Pull-ups ' + (_pl > 0 ? 'at your current weighted load' : 'from your strict test') + '.'),
-      SS('Incline DB Press / Pendlay Row', 3, 60, 'Incline DB Press', ld('Incline DB Press', '12', 'bench', 0.22, true), 'Pendlay Row', ld('Pendlay Row', '12', 'bench', 0.5),
-        'VOLUME. 60 s rest, keep moving.'),
-      afap('Hybrid D Finisher', 4, 45, [{name:'DB Thrusters (' + (est('squat', 0.1) || 15) + ' kg each)', reps:10, kg:true},{name:'Burpees', reps:10},{name:'Row (cal)', reps:12}],
-        '4 rounds for time, 45 s rest between.')
-    ]);
-    if(day === 11) return sess('Hybrid E \u2014 Deadlift + Push Press', 70, [
-      { name:'Deadlift', format:'percentage_sets', rest:180, sets:ramp('deadlift', [70, 80, 85, 85, 85], [3, 2, 2, 2, 2]),
-        note:'HIGH LOAD. 70 % \u00d7 3, 80 % \u00d7 2, then 3 doubles at 85 %. Reset every rep. 3 min rest.' + estNote('deadlift') },
-      { name:'Push Press', format:'percentage_sets', rest:120, sets:flat('press', 4, 80, 4),
-        note:'Short dip, big drive, lock out overhead. Stop if the pec or shoulder complains. 2 min rest.' + estNote('press') },
-      SS('Front Squat / Chin-Up', 4, 120, 'Front Squat', ld('Front Squat', '5', 'squat', 0.65), 'Chin-Up', bwPull,
-        'Heavy pair. Chin-ups at bodyweight, 3 short of your max.'),
-      SS('Goblet Squat / Neutral-Grip DB Floor Press', 3, 60, 'Goblet Squat', ld('Goblet Squat', '15', 'squat', 0.2), 'Neutral-Grip DB Floor Press', ld('Neutral-Grip DB Floor Press', '12', 'bench', 0.25, true),
-        'VOLUME. Palms facing in on the press. 60 s rest.'),
-      afap('Hybrid E Finisher', 5, 30, [{name:'Farmers Carry (25 m, 30 kg each)', reps:1, kg:true},{name:'KB Swings (24 kg)', reps:12, kg:true},{name:'Assault Bike (cal)', reps:10}],
-        '5 rounds for time, 30 s rest.')
-    ]);
-    if(day === 12) return sess('Hybrid F \u2014 Power + Squat Volume', 70, [
-      { name:'Hang Power Clean', format:'percentage_sets', rest:150, sets:flat('clean', 5, 70, 3),
-        note:'From just above the knee. Fast elbows. 2.5 min rest.' + estNote('clean') },
-      { name:'Back Squat', format:'percentage_sets', rest:180, sets:ramp('squat', [70, 77.5, 82.5, 82.5, 82.5, 65, 65], [5, 3, 3, 3, 3, 8, 8]),
-        note:'HIGH LOAD then VOLUME: 3 \u00d7 3 at 82.5 %, then 2 back-off sets of 8 at 65 %. 3 min rest.' + estNote('squat') },
-      SS('Bench Press / Pendlay Row', 4, 90, 'Bench Press', ld('Bench Press', '6', 'bench', 0.725), 'Pendlay Row', ld('Pendlay Row', '6', 'bench', 0.6),
-        'Heavy pair. Bench close or medium grip only.'),
-      SS('DB Walking Lunge / Chin-Up', 3, 60, 'DB Walking Lunge', ld('DB Walking Lunge', '12 / leg', 'squat', 0.15, true), 'Chin-Up', bwPull,
-        'VOLUME. 60 s rest.'),
-      afap('Hybrid F Finisher', 3, 60, [{name:'KB Swings (24 kg)', reps:15, kg:true},{name:'Push-Ups', reps:15},{name:'Goblet Squats (24 kg)', reps:15, kg:true}],
-        '3 rounds for time, 60 s rest between.')
-    ]);
-    if(day === 7) return sess('Hybrid A \u2014 Squat + Bench', 70, [
-      { name:'Back Squat', format:'percentage_sets', rest:180, sets:ramp('squat', [70, 77.5, 82.5, 82.5, 82.5], [5, 3, 3, 3, 3]),
-        note:'HIGH LOAD. Two build-up sets, then 3 \u00d7 3 at 82.5 %. 3 min rest.' + estNote('squat') },
-      { name:'Bench Press', format:'percentage_sets', rest:150, sets:flat('bench', 4, 75, 5),
-        note:'Close or medium grip only \u2014 no wide grip (pec / shoulder). 2.5 min rest.' + estNote('bench') },
-      SS('Weighted Chin-Up / DB Romanian Deadlift', 3, 90, 'Weighted Chin-Up', chinReps, 'DB Romanian Deadlift', ld('DB Romanian Deadlift', '10', 'deadlift', 0.2, true),
-        'Heavy pair. ' + chinNote),
-      SS('DB Walking Lunge / Chest-Supported DB Row', 3, 60, 'DB Walking Lunge', ld('DB Walking Lunge', '12 / leg', 'squat', 0.15, true), 'Chest-Supported DB Row', ld('Chest-Supported DB Row', '12', 'bench', 0.25, true),
-        'VOLUME. 60 s rest, keep moving.'),
-      afap('Hybrid A Finisher', 3, 60, [{name:'KB Swings (24 kg)', reps:15, kg:true},{name:'Burpees', reps:10},{name:'Assault Bike (cal)', reps:12}],
-        '3 rounds for time, 60 s rest between. Beat it next time.')
-    ]);
-    if(day === 8) return sess('Hybrid B \u2014 Deadlift + Press', 70, [
-      { name:'Deadlift', format:'percentage_sets', rest:180, sets:ramp('deadlift', [70, 77.5, 82.5, 82.5, 82.5], [5, 3, 3, 3, 3]),
-        note:'HIGH LOAD. Two build-up sets, then 3 \u00d7 3 at 82.5 %. Reset every rep. 3 min rest.' + estNote('deadlift') },
-      // v4.9.470 — Jon 21 Dec: "Happy for overhead press too. Not sure if have ability to do landmine press".
-      { name:'Strict Overhead Press', format:'percentage_sets', rest:120, sets:flat('press', 4, 70, 6),
-        note:'Strict, no leg drive. Stop the set if the pec or shoulder complains. 2 min rest.' + estNote('press') },
-      SS('Front Squat / Pull-Up', 3, 120, 'Front Squat', ld('Front Squat', '6', 'squat', 0.6), 'Pull-Up', (_pm ? Math.max(3, _pm - 3) : 5) + ' (bodyweight)',
-        'Heavy pair. Pull-ups ' + (_pm ? 'from your strict test (' + _pm + ' reps), 3 short of max' : 'at bodyweight') + ' \u2014 they come after heavy squats.'),
-      // v4.9.472 — Jon 24 Dec, in the gym: "Change bar bell hip thrust today for walking lunges".
-      SS('DB Bench Press (neutral grip) / DB Walking Lunge', 3, 60, 'DB Bench Press (neutral grip)', ld('DB Bench Press (neutral grip)', '12', 'bench', 0.25, true), 'DB Walking Lunge', ld('DB Walking Lunge', '12 / leg', 'squat', 0.15, true),
-        'VOLUME. Palms facing in on the press. 60 s rest.'),
-      afap('Hybrid B Finisher', 4, 45, [{name:'Goblet Squats (24 kg)', reps:10, kg:true},{name:'Push-Ups', reps:10},{name:'Row (cal)', reps:10}],
-        '4 rounds for time, 45 s rest between.')
-    ]);
-    return sess('Hybrid C \u2014 Power + Volume', 70, [
-      { name:'Power Clean', format:'percentage_sets', rest:150, sets:flat('clean', 5, 72.5, 3),
-        note:'Fast and crisp. Stop a set if the bar slows. 2.5 min rest.' + estNote('clean') },
-      { name:'Bench Press', format:'percentage_sets', rest:180, sets:ramp('bench', [70, 77.5, 82.5, 82.5], [5, 3, 3, 3]),
-        note:'HIGH LOAD. Close or medium grip only. 3 min rest.' + estNote('bench') },
-      SS('Bulgarian Split Squat / Single-Arm DB Row', 3, 90, 'Bulgarian Split Squat (DBs)', ld('Bulgarian Split Squat (DBs)', '8 / leg', 'squat', 0.15, true), 'Single-Arm DB Row', ld('Single-Arm DB Row', '10 / side', 'bench', 0.3),
-        'Heavy dumbbells.'),
-      // v4.9.473 — Jon 27 Dec, in the gym: "Can you change cable row for bar pendley row please" (the face pull).
-      SS('Barbell RDL / Pendlay Row', 3, 75, 'Barbell Romanian Deadlift', ld('Barbell Romanian Deadlift', '10', 'deadlift', 0.5), 'Pendlay Row', ld('Pendlay Row', '10', 'bench', 0.55),
-        'VOLUME. Pendlay: every rep from the floor, flat back, bar to the lower chest.'),
-      afap('Hybrid C Finisher', 5, 30, [{name:'Farmers Carry (25 m, 30 kg each)', reps:1, kg:true},{name:'KB Swings (24 kg)', reps:10, kg:true},{name:'Burpees', reps:8}],
-        '5 rounds for time, 30 s rest. Farmers carry 30 kg each hand.')
-    ]);
-  }
-
-  // ════ TEST SESSIONS ════════════════════════════════════════════════════════
-  // v4.9.355 — Jon, 2 Nov: "I need to break the testing over 2 weekends I was struggling by
-  // last test Sunday". Retest A (squat, clean, bench) moves to the week-5 Saturday; the
-  // field combine has the week-6 Saturday to itself; Retest B is the week-6 Sunday.
-  // ORDERS ARE JON'S RULINGS:
-  //   Lifts A — squat, then power clean, then bench (v4.9.347: "the squat preps for the
-  //             cleans which loosens shoulders for the bench").
-  //   Lifts B — deadlift, then HEAVY strict press, then 102.5 kg reps, then pull-ups
-  //             (2 Nov: "did heavy shoulder press before reps of bench and chins as load
-  //             better than volume").
-  function liftsA(){
-    return [
-      std('Lift Test Warm-up', 1, '10 min', 'Bike or row, hips, t-spine, shoulders, then empty-bar squat and clean practice.'),
-      { name:'Back Squat — 1RM Test', format:'percentage_sets', allow_attempts:true, rest:240,
-          sets:ramp('squat', [50, 65, 75, 85, 92.5, 100], [5, 3, 2, 1, 1, 1], true),
-          note:'FIRST: it warms the legs and hips for the cleans. 3-5 min between attempts. Depth: hip crease below the knee. Log the heaviest good single.' },
-      { name:'Power Clean — 1RM Test', format:'percentage_sets', allow_attempts:true, rest:180,
-          sets:ramp('clean', [50, 65, 75, 85, 92.5, 100], [3, 2, 1, 1, 1, 1], true),
-          note:'After the squat. Work up in singles. The last row is a target, not a ceiling: log the heaviest clean you actually made.' + estNote('clean') },
-      { name:'Bench Press — 1RM Test', format:'percentage_sets', allow_attempts:true, rest:240,
-          sets:ramp('bench', [50, 65, 75, 85, 92.5, 100], [5, 3, 2, 1, 1, 1], true),
-          note:'Pause on the chest. 3-5 min between attempts. Log the heaviest good single.' }
-    ];
-  }
-  function liftsB(){
-    return [
-      std('Lift Test Warm-up', 1, '10 min', 'Bike or row, hips, hamstrings, shoulders, then empty-bar deadlift and press practice.'),
-      { name:'Deadlift — 1RM Test', format:'percentage_sets', allow_attempts:true, rest:240,
-        sets:ramp('deadlift', [50, 65, 75, 85, 92.5, 100], [5, 3, 2, 1, 1, 1], true),
-        note:'Reset every rep. Log the heaviest good single.' },
-      { name:'Strict Press — 1RM Test', format:'percentage_sets', allow_attempts:true, rest:180,
-        sets:ramp('press', [50, 70, 85, 92.5, 100], [5, 3, 1, 1, 1], true),
-        note:'Heavy, straight after the deadlift: load before volume. No leg drive.' + estNote('press') },
-      { name:'Bench 102.5 kg Rep Test', format:'max_reps_sets', sets:1, reps:'Max reps', load_choices:[102.5],
-        prev_best:(s.records && s.records['Bench 102.5 kg Rep Test_max']) || 0, prev_best_wt:102.5,
-        note:'The NFL 225 lb test. After the press. Touch the chest, no bounce, full lockout. Goal: 20 reps.' },
-      { name:'Strict Pull-Up Test', format:'max_reps_sets', sets:1, reps:'Max reps',
-        prev_best:(s.records && s.records['Strict Pull-Up Test_max']) || 0,
-        note:'Dead hang every rep, chin over the bar, no kip. 10 min after the bench reps. Goal: 20.' }
-    ];
-  }
-  if(week === 1 && day === 5) return sess(window._draftDayLabelRaw(week, day), 75, liftsA());
-  if((week === 1 || week === 6) && day === 6) return sess(window._draftDayLabelRaw(week, day), 100, liftsB());
-  if(week === 5 && day === 5) return sess(window._draftDayLabelRaw(week, day), 75, liftsA());
-  if(week === 6 && day === 5 && (calf || (s && s.draft && s.draft.combineOff))) return sess('Field Combine \u2014 Postponed (calf)', 10, [
-    std('Field Combine postponed', 1, 'Rest', 'Calf: the combine tests wait until it is right. Rest day, or move a gym session here.')
-  ]);
-  if(week === 6 && day === 5) return sess(window._draftDayLabelRaw(week, day), 60, fieldTests());
-  if(_field) return sess('Field Tests', 60, fieldTests());   // v4.9.378 — the split-off Saturday session
-  if(week === 1) return null;            // test week Mon-Thu: nothing scheduled
-
-  var taper = (t === 5);
-
-  // ════ MON / WED — CONDITIONING AND SPRINT, RUN ON THE WOD TIMERS (v4.9.354) ════
-  // Jon, 2 Nov: "the first conditioning session wasn't built very well - need more
-  // specificity than just undetermined rounds and also need to have a way to score what
-  // time doing and timers etc - like in the wods not the lift sessions". (The week-1 gym
-  // 15/15 also read ivSets/ivMins before they were assigned: "undefined × undefined".)
-  // Each timed part is a hidden PHX_LIB-shaped session run by the WOD runners, so it
-  // gets the count-in, work/rest timers, per-effort logging, a score and Records
-  // history. `conditioning` carries the parts; `exercises` mirrors them for the audit
-  // view and for the engine, which reads 'Repeated-Effort Bouts' / 'Acceleration Sprints'.
-  function libSpec(id, name, renderer, scoreType, scoreLabel, format, note, movs, cfg){
-    return { id:id, name:name, cat:'WOD', tier:'DRAFT', hidden:true, renderer:renderer, scoreType:scoreType,
-             scoreLabel:scoreLabel, format:format, note:note, config:cfg || {},
-             movements:(movs || []).map(function(m){ return { name:m[0], detail:m[1] || '' }; }) };
-  }
-  function part(title, presc, spec, alt){ return { kind: spec ? 'timed' : 'check', title:title, presc:presc, spec:spec || null, alt:alt || null }; }
-  // v4.9.359 — bodyweight sets: one tick per set, each tick starts the rest countdown.
-  function bwPart(title, presc, sets, rest){ return { kind:'sets', title:title, presc:presc, sets:sets, rest:rest, spec:null, alt:null }; }
-  function partsSess(name, mins, parts, cones, coneMap){
-    var exs = parts.map(function(p){ return std(p.title, 1, p.spec ? (p.spec.config.efforts ? p.spec.config.efforts + ' efforts' : 'For time') : 'Do it', p.presc); });
-    var o = sess(name, mins, exs);
+  // Pull-ups: always a set number, from the strict pull-up test (or the weighted load).
+  var pm = parseInt(R['Strict Pull-Up Test_max'], 10) || 0;
+  var chinReps = pm ? Math.max(3, Math.round(pm * 0.6)) : 6;
+  var gtgReps = pm ? Math.max(2, Math.round(pm / 2)) : 4;
+  var pullNote = D.pullLoad > 0 ? ('Load: +' + D.pullLoad + ' kg. Hit every rep and it goes up 2.5 kg next time. ') : 'Pick a load you could do about 6 times; log it. ';
+  // Conditioning parts (Mon / Fri / test-week days run on the conditioning screen).
+  function part(title, presc, spec){ return { kind: spec ? 'timed' : 'check', title: title, presc: presc, spec: spec || null, alt: null }; }
+  function bwPart(title, presc, sets, rest){ return { kind: 'sets', title: title, presc: presc, sets: sets, rest: rest, spec: null, alt: null }; }
+  function partsSess(name, mins, parts){
+    var o = sess(name, mins, parts.map(function(p){ return std(p.title, 1, p.spec ? 'For score' : 'Do it', p.presc); }));
     o.conditioning = parts;
-    if(cones && cones.length) o.cones = cones;
-    if(coneMap) o.coneMap = coneMap;   // v4.9.437 — drawn as a diagram (draftConeSVG)
     return o;
   }
-  // v4.9.432 — Jon 18 Nov: "at the beginning of each of those pitch sessions ... lay out what the cone
-  // setups are for all of them ... then I can have it all set up and not have to worry about setting up
-  // the next one". One list per pitch session, built from the same distances the drills use, shown
-  // as its own card at the top of the session. The phone is always on the start line.
-  var CONE_PHONE = 'Phone on the start line. Every drill starts and finishes there.';
-  var CONE_YD5 = 4.57;
-  function coneAgility(which){
-    return which === '5-10-5 Shuttle'
-      ? '5-10-5: a cone ' + CONE_YD5 + ' m (5 yd) to the LEFT and RIGHT of the phone, along the start line. You start and finish at the phone.'
-      : '3-Cone: start cone on the start line about 2 m left of the phone, cone 2 ' + CONE_YD5 + ' m (5 yd) straight out from it, cone 3 ' + CONE_YD5 + ' m to the left of cone 2 (an L), clear of the sprint lane.';
+  function lib(id){ return (typeof window.phxSessionById === 'function') ? window.phxSessionById(id) : null; }
+  function libSpec(id, name, scoreType, scoreLabel, format, note, cfg){
+    return { id: id, name: name, cat: 'WOD', tier: 'YEAR', hidden: true, renderer: 'intervals', scoreType: scoreType,
+             scoreLabel: scoreLabel, format: format, note: note, config: cfg || {}, movements: [] };
   }
-  function bronco(isRetest){
-    if(calf){
-      // v4.9.436 — calf: the 2 km row (the Bronco's wet-weather test) is the test this time.
-      return partsSess('Conditioning \u2014 2 km Row ' + (isRetest ? 'Retest' : 'Test') + ' (calf)', 40, [
-        part('Warm-up', '10 min: easy row, then 3 \u00d7 20 strokes building to race pace. Damper 5-6.'),
-        part('2 km Row Test', '2000 m for time. Damper 5-6. Even splits: do not go out too hard.',
-          libSpec('draft-row2k', '2 km Row Test', 'time', 'time', '2 km row time', 'FOR TIME \u00b7 2000 m',
-            'Replaces the Bronco while the calf settles. Damper 5-6.', [['Row', '2000 m']], { chipper:true })),
-        part('Cool-down', '8 min easy bike, then hips and calves.')
-      ]);
-    }
-    return partsSess('Conditioning — Bronco ' + (isRetest ? 'Retest' : 'Baseline'), 40, [
-      part('Warm-up', '12 min: jog, dynamic mobility, 3 build-up runs.'),
-      part('Bronco Test', 'Cones at 0, 20, 40 and 60 m. One set = run to 20 m and back, 40 m and back, 60 m and back (240 m). Five sets non-stop = 1200 m. Tap a movement as each set finishes; your time is the score.',
-        libSpec('draft-bronco', 'Bronco Test', 'time', 'time', 'Bronco time', 'FOR TIME · 1200 m',
-          'Five sets of 20-40-60 m out-and-back shuttles, no rest. Do not pace the first set.',
-          [['Set 1', '20 · 40 · 60 m out and back'], ['Set 2', '20 · 40 · 60 m out and back'], ['Set 3', '20 · 40 · 60 m out and back'], ['Set 4', '20 · 40 · 60 m out and back'], ['Set 5', '20 · 40 · 60 m out and back']],
-          { chipper:true }),
-        libSpec('draft-row2k', '2 km Row Test', 'time', 'time', '2 km row time', 'FOR TIME · 2000 m',
-          'Wet-weather option only. Damper 5-6.', [['Row', '2000 m']], { chipper:true })),
-      part('Cool-down', '8 min easy jog or bike, then hips and calves.')
-    ], ['Phone on the start line (0 m).', 'Cones at 20 m, 40 m and 60 m, all in one straight line from the phone.'],
-       { lane: [{ m:20, label:'Bronco' }, { m:40, label:'Bronco' }, { m:60, label:'Bronco' }] });
+  // The conditioning library (all indoors; treadmill is fine).
+  function machine(id, efforts){
+    var L = lib(id); if(!L) return null;
+    var c = Object.assign({}, L, { config: Object.assign({}, L.config, efforts ? { efforts: efforts } : {}) });
+    var g = window._phxMachineIntervalSpec(c);
+    if(g && efforts) g.format = efforts + ' \u00d7 ' + (L.config.work || '') + ' \u00b7 rest ' + Math.round((L.config.restSec || 0) / 60 * 10) / 10 + ' min';
+    return g || L;
   }
-  if(day === 1){
-    if(t === 2) return bronco(false);
-    if(taper) return bronco(true);
-    var bouts = [null, 6, 7, 8, 9, 10][LC];
-    var effortsPerBout = (t >= 3) ? 3 : 2;
-    var restRHIE = Math.max(45, [null, 120, 105, 90, 75, 60][LC] - (Math.max(0, t - 2) * 10));
-    var ivSets = (LC >= 4) ? 3 : 2;
-    var ivMins = [null, 5, 6, 6, 7, 8][LC];
-    var ivReps = ivMins * 2;
-    // v4.9.460 — Jon 2 Dec, after managing 1 block of the 12: "this may need to be scaled (2x8 week 1 /
-    // x 9 week 2 etc)". s.draft.ramp1515 = { from: calendar week, start: 8 }: from that calendar week the
-    // 15/15 is 2 blocks of start + (weeks since), never more than his level's count. Calendar weeks, so
-    // the repeated Week 5 still climbs.
-    var _rp = s && s.draft && s.draft.ramp1515;
-    if(_rp && calWeek >= _rp.from){
-      ivSets = 2;
-      ivReps = Math.min(ivReps, (parseInt(_rp.start, 10) || 8) + (calWeek - _rp.from));
-      ivMins = ivReps / 2;
-    }
-    var ivDist = [null, 55, 60, 65, 70, 75][LC];
-    var gymC = (t === 1) || calf;   // v4.9.436 — the calf weeks run the gym versions
-    var gymBoutTxt = '8 s all-out bike sprint, 1 burpee, 8 s all-out bike sprint' + (effortsPerBout === 3 ? (calf ? ', 5 med ball slams' : ', 10 m prowler push') : '');
-    // v4.9.428 — Jon 17 Nov: pitch sessions are running + up-downs / bodyweight only (no sled, no
-    // bags), and every run ends back at the start, where the phone is: "60m should be 30m return".
-    var fieldBoutTxt = (effortsPerBout === 2)
-      ? 'sprint 20 m out, up-down, sprint 20 m back to the start'
-      : 'sprint 20 m out, up-down, sprint 20 m back, 3 fast up-downs at the start';
-    var lbl = function(n, txt){ var a = []; for(var k = 1; k <= n; k++) a.push('Bout ' + k + ' · ' + txt); return a; };
-    var rhieGym = libSpec('draft-rhie-gym', 'Repeated Efforts — Bike', 'intervals', 'calories', 'Total calories',
-      bouts + ' BOUTS · REST ' + restRHIE + ' s',
-      'Each bout: ' + gymBoutTxt + '. The phone counts every phase down and beeps; type the bike calories while you rest.',
-      [['Bout', gymBoutTxt]], { efforts:bouts, work:'Bout', restSec:restRHIE, countReps:true, countLabel:'Bike calories this bout', labels:lbl(bouts, 'sprint · burpee · sprint') });
-    var rhieField = libSpec('draft-rhie-field', 'Repeated Efforts — Field', 'intervals', 'avg_split', 'Average bout time',
-      bouts + ' BOUTS · REST ' + restRHIE + ' s',
-      'Each bout: ' + fieldBoutTxt + '. Tap Done the moment you are back at the phone: time you save is added to your rest, time over comes off it. Score is your average bout time.',
-      [['Bout', fieldBoutTxt]], { efforts:bouts, work:'Bout', restSec:restRHIE, labels:lbl(bouts, fieldBoutTxt) });
-    var b1515 = libSpec('draft-1515-bike', '15/15 Bike', 'intervals', 'calories', 'Calories for the block',
-      ivReps + ' × 15 s ON / 15 s OFF',
-      'Assault bike. 15 s hard, 15 s easy pedal, ' + ivReps + ' times (' + ivMins + ' min). Reset the bike display first; enter its calorie total at the end.',
-      [['15 s hard', 'calories']], { efforts:ivReps, work:'15 s hard', workSec:15, restSec:15, countReps:true, countLabel:'Calories this 15 s' });
-    var ivHalf = Math.round(ivDist / 2);   // same total distance, out and back
-    // v4.9.431 — the three cycle drills' notes say "tap Done at the phone" (were Log Split / Tap +).
-    var r1515 = libSpec('draft-1515-run', '15/15 Run', 'intervals', 'reps', 'Reps on target',
-      ivReps + ' × 15 s ON / 15 s OFF',
-      'Mark a line ' + ivHalf + ' m from the phone. Run out to it and back (' + (ivHalf * 2) + ' m) inside 15 s, rest 15 s at the start, ' + ivReps + ' times. Tap Done when you are back at the phone: early adds to your rest, late takes from it. Every rep time is kept.',
-      [['15 s run', ivHalf + ' m out & back']], { efforts:ivReps, work:'Run ' + ivHalf + ' m out & back', workSec:15, restSec:15, countReps:true, countLabel:'Back inside 15 s? Tap + once' });
-    // v4.9.356 — hands-free guided timings (phone runs the clock, bike counts calories)
-    var gymSteps = [{label:'Bike sprint', secs:8, sub:'All out'}, {label:'Burpee', tap:true, sub:'1 burpee, back on the bike, tap Done'}, {label:'Bike sprint', secs:8, sub:'All out'}];
-    if(effortsPerBout === 3) gymSteps.push(calf ? {label:'Med ball slams', tap:true, sub:'5 slams, tap Done'} : {label:'Prowler push', tap:true, sub:'10 m, drive, tap Done'});
-    rhieGym.guided = { logOnly:true, rounds:bouts, steps:gymSteps, restSec:restRHIE,
-      entry:{ per:'round', label:'Bike calories this bout', unit:'cal', endLabel:'Total bike calories' } };
-    rhieField.scoreType = 'reps'; rhieField.scoreLabel = 'Bouts finished in the window';
-    rhieField.guided = { cycle:true, rounds:bouts, steps:[{label:'Bout', secs:(effortsPerBout === 3 ? 25 : 20), sub:fieldBoutTxt}], restSec:restRHIE,
-      entry:{ per:'end', endLabel:'Bouts you finished inside the window', prefillRounds:true } };
-    b1515.guided = { logOnly:true, blocks:ivSets, rounds:ivReps, steps:[{label:'Hard', secs:15, sub:'Assault bike, all out'}], restSec:15,
-      blockRest:180, blockRestLabel:'Easy spin 3 min',
-      entry:{ per:'block', label:'Bike calories for the block', unit:'cal', endLabel:'Total calories, all blocks' } };
-    r1515.guided = { cycle:true, blocks:ivSets, rounds:ivReps, steps:[{label:'Run', secs:15, sub:'To the ' + ivHalf + ' m line and back \u2014 tap Done at the phone'}], restSec:15,
-      blockRest:180, blockRestLabel:'Walk 3 min',
-      entry:{ per:'end', endLabel:'Reps you reached the line (all blocks)', prefillRounds:true } };
-    b1515.format = r1515.format = ivSets + ' BLOCKS \u00d7 ' + ivReps + ' \u00d7 15/15 \u00b7 3 MIN EASY BETWEEN';
-    var cParts = [part('Warm-up', gymC ? '10 min: easy bike or row, dynamic mobility, 2 practice burpees.' : '10 min: jog, dynamic mobility, 3 build-up runs out and back, 2 practice up-downs.')];
-    cParts.push(part('Repeated-Effort Bouts',
-      bouts + ' bouts, ' + restRHIE + ' s rest between. ' + (gymC ? 'GYM: ' + gymBoutTxt + '.' : 'FIELD: ' + fieldBoutTxt + '. Gym version listed too.') + ' Level ' + LC + ' of 5.',
-      gymC ? rhieGym : rhieField, gymC ? null : rhieGym));
-    cParts.push(part('15/15 Intervals',
-      ivSets + ' blocks of ' + ivReps + ' × (15 s hard / 15 s easy) = ' + ivMins + ' min each, 3 min easy between. ' + (gymC ? 'Assault bike. ' : 'Run ' + ivHalf + ' m out and back to the phone, rest at the start. ') + 'One timer runs it all.',
-      gymC ? b1515 : r1515, gymC ? null : b1515));
-    cParts.push(part('Cool-down', '5 min easy, hips, calves.'));
-    return partsSess(gymC ? 'Conditioning — Repeated Efforts (Gym)' : 'Conditioning — Repeated Efforts', 45, cParts,
-      gymC ? null : [CONE_PHONE,
-        'Cone A at 20 m: Repeated-Effort Bouts (sprint out, up-down, sprint back).',
-        'Cone B at ' + ivHalf + ' m, same line past Cone A: 15/15 runs out and back. Use it for the warm-up build-ups too.'],
-      gymC ? null : { lane: [{ m:20, label:'A \u00b7 Bouts' }, { m:ivHalf, label:'B \u00b7 15/15' }] });
+  function bikeSprints(n){
+    var sp = libSpec('yr-bike-sprints', 'Bike Sprints \u2014 8 s', 'calories', 'Total calories', n + ' \u00d7 8 s \u00b7 60 s EASY',
+      'Assault bike. All out for 8 s, 60 s easy spin. Enter each sprint\u2019s calories. Beat your total.', { efforts: n, work: 'Bike sprint 8 s', restSec: 60 });
+    sp.guided = { logOnly: true, rounds: n, steps: [{ label: 'Sprint', secs: 8, sub: 'All out', machine: true }], restSec: 60,
+      entry: { per: 'round', label: 'Calories this sprint', unit: 'cal', endLabel: 'Total calories' } };
+    return sp;
   }
+  function f1515(blocks, rounds){
+    var sp = libSpec('draft-1515-bike', '15/15 Bike', 'calories', 'Calories for the block', blocks + ' BLOCKS \u00d7 ' + rounds + ' \u00b7 15 s ON / 15 s OFF',
+      'Assault bike. 15 s hard, 15 s easy, ' + rounds + ' times per block; 3 min easy spin between blocks. Tick each round; enter the block\u2019s calories at the end of it.',
+      { efforts: rounds, work: '15 s hard', workSec: 15, restSec: 15 });
+    sp.guided = { logOnly: true, blocks: blocks, rounds: rounds, steps: [{ label: 'Hard', secs: 15, sub: 'Assault bike, all out' }], restSec: 15,
+      blockRest: 180, blockRestLabel: 'Easy spin 3 min', entry: { per: 'block', label: 'Bike calories for the block', unit: 'cal', endLabel: 'Total calories, all blocks' } };
+    return sp;
+  }
+  function rhie(bouts){
+    var sp = libSpec('draft-rhie-gym', 'Repeated Efforts \u2014 Bike', 'calories', 'Total calories', bouts + ' BOUTS \u00b7 REST 90 s',
+      'Each bout: bike sprint 8 s, 1 burpee, bike sprint 8 s, 5 med ball slams. Tick each step; enter the bout\u2019s bike calories to start the rest.', { efforts: bouts, work: 'Bout', restSec: 90 });
+    sp.guided = { logOnly: true, rounds: bouts, restSec: 90,
+      steps: [{ label: 'Bike sprint', secs: 8, sub: 'All out', machine: true }, { label: 'Burpee', tap: true, sub: '1 burpee, back on the bike' }, { label: 'Bike sprint', secs: 8, sub: 'All out', machine: true }, { label: 'Med ball slams', tap: true, sub: '5 slams' }],
+      entry: { per: 'round', label: 'Bike calories this bout', unit: 'cal', endLabel: 'Total bike calories' } };
+    return sp;
+  }
+  var zone2 = part('Zone 2 \u2014 30 min', '30 min easy bike or incline treadmill walk: nose-breathing pace, you could hold a conversation.');
+  var gtg = bwPart('Pull-ups \u2014 grease the groove', gtgReps + ' strict pull-ups, easy. Never to failure. Rest as long as you like between sets.', 4, 60);
+  // A library session inside a lift day: runs from its overview, score saved, shown as the one to beat.
+  function finisher(id, note){ var L = lib(id); return L ? std(L.name + ' (finisher)', 1, 'For score', (note ? note + ' ' : '') + L.format, { guidedSpec: L }) : null; }
+  function coreBlock(){ var id = _YEAR_CORE[P.gb % _YEAR_CORE.length], L = lib(id); return L ? std(L.name, 1, 'All sets', 'Core for this 3-week block. Opens on its own screen.', { guidedSpec: L }) : null; }
+  function clean(a){ return a.filter(function(x){ return !!x; }); }
 
-  if(day === 3){
-    var accReps = taper ? 4 : [null, 5, 6, 6, 7, 8][LS];
-    var accDist = taper ? 20 : ((t <= 2) ? 10 : 20);
-    var sledN = (t === 4) ? 4 : [null, 4, 5, 5, 6, 6][LS];
-    // v4.9.429 — Jon 18 Nov: "For acceleration and sprints happy with walk back rather than turn unless
-    // the turn is part of a session". Straight sprint off the beep, walk back to the phone in the rest.
-    var accField = libSpec('draft-accel-field', 'Acceleration Sprints — ' + accDist + ' m', 'intervals', 'avg_split', 'Average sprint time',
-      accReps + ' × ' + accDist + ' m · WALK BACK · REST 90 s',
-      (taper ? 'At 90%, smooth. ' : 'Max intent. ') + '3-point or falling start at the phone. Go on the beep, sprint ' + accDist + ' m through the cone, walk back to the phone in the rest.',
-      [['Sprint', accDist + ' m']], { efforts:accReps, work:'Sprint ' + accDist + ' m', restSec:90 });
-    var accGym = libSpec('draft-accel-gym', 'Acceleration — Prowler 10 m', 'intervals', 'avg_split', 'Average sprint time',
-      accReps + ' × 10 m · REST 90 s',
-      'Prowler light enough to run, heavy enough to drive. Tap Log Split at the line.',
-      [['Prowler sprint', '10 m']], { efforts:accReps, work:'Prowler 10 m', restSec:90 });
-    var sled = libSpec('draft-sled', 'Resisted Sprints — 15 m', 'intervals', 'avg_split', 'Average time',
-      sledN + ' × 15 m · REST 120 s',
-      'Heavy sled push or drag, about half your sprint speed (or a hill sprint). Tap Log Split at 15 m.',
-      [['Heavy sled', '15 m']], { efforts:sledN, work:'Sled 15 m', restSec:120 });
-    // v4.9.428 — the pitch has no sled or bags: the hard start comes from the ground instead.
-    var upStart = libSpec('draft-updown-start', 'Up-Down Starts — 15 m', 'intervals', 'avg_split', 'Average time',
-      sledN + ' × 15 m · WALK BACK · REST 90 s',
-      'Lie face down at the phone. On the beep: up, sprint 15 m through the cone, walk back to the phone in the rest. Bodyweight only.',
-      [['Up-down start', '15 m']], { efforts:sledN, work:'Up-down start 15 m', restSec:90 });
-    upStart.scoreType = 'reps'; upStart.scoreLabel = 'Reps done';
-    upStart.guided = { rounds:sledN, steps:[{label:'Up-down start', secs:6, sub:'Up, sprint 15 m, walk back'}], restSec:90,
-      entry:{ per:'end', endLabel:'Reps done', prefillRounds:true } };
-    accField.scoreType = 'reps'; accField.scoreLabel = 'Sprints done';
-    accField.guided = { rounds:accReps, steps:[{label:'Sprint', secs:6, sub:accDist + ' m \u2014 go on the beep, walk back'}], restSec:90,
-      entry:{ per:'end', endLabel:'Sprints done', prefillRounds:true } };
-    accGym.scoreType = 'reps'; accGym.scoreLabel = 'Sprints done';
-    accGym.guided = { rounds:accReps, steps:[{label:'Prowler sprint', secs:8, sub:'10 m \u2014 go on the beep'}], restSec:90,
-      entry:{ per:'end', endLabel:'Sprints done', prefillRounds:true } };
-    sled.scoreType = 'reps'; sled.scoreLabel = 'Reps done';
-    // v4.9.370 — Jon 4 Nov: "Resisted prowler sprints need a kg". Set on the card before Start.
-    accGym.loadKg = true; sled.loadKg = true;
-    sled.guided = { rounds:sledN, steps:[{label:'Sled', secs:12, sub:'15 m heavy push or drag'}], restSec:120,
-      entry:{ per:'end', endLabel:'Reps done', prefillRounds:true } };
-    // v4.9.385 — Jon 7 Nov: every Mon / Wed part needs a gym version for wet days.
-    var sledGym = libSpec('draft-sled-gym', 'Resisted — Heavy Prowler 15 m', 'intervals', 'avg_split', 'Average time',
-      sledN + ' × 15 m · REST 120 s',
-      'Heavy prowler, about half your sprint speed. Low hips, drive every step.',
-      [['Heavy prowler', '15 m']], { efforts:sledN, work:'Heavy prowler 15 m', restSec:120 });
-    sledGym.scoreType = 'reps'; sledGym.scoreLabel = 'Reps done'; sledGym.loadKg = true;
-    sledGym.guided = { rounds:sledN, steps:[{label:'Heavy prowler', secs:12, sub:'15 m \u2014 go on the beep'}], restSec:120,
-      entry:{ per:'end', endLabel:'Reps done', prefillRounds:true } };
-    if(calf){
-      // v4.9.436 — calf weeks: no running, no jumping, no prowler / sled. Power from the bike, the
-      // rower and the med ball, feet planted.
-      var bikeAcc = libSpec('draft-accel-bike', 'Bike Accelerations \u2014 6 s', 'intervals', 'reps', 'Total calories',
-        accReps + ' \u00d7 6 s \u00b7 REST 90 s',
-        'Assault bike or Wattbike, on its own interval timer. From near standstill, all out for 6 s, 90 s easy spin. Log each sprint\u2019s calories. Stay seated if the calf complains.',
-        [['Bike sprint', '6 s']], { efforts:accReps, work:'Bike sprint 6 s', restSec:90 });
-      bikeAcc.guided = { logOnly:true, rounds:accReps, steps:[{label:'Sprint', secs:6, sub:'All out from near standstill'}], restSec:90,
-        entry:{ per:'round', label:'Calories this sprint', unit:'cal', endLabel:'Total calories' } };
-      var rowStart = libSpec('draft-row-starts', 'Row Power Starts', 'intervals', 'reps', 'Total metres',
-        sledN + ' \u00d7 5 STROKES \u00b7 REST 90 s',
-        'Rower, damper 8-10. From a dead stop: 5 max-power strokes, then ease off, 90 s rest. Log the metres for each start. Drive through the heels.',
-        [['Row start', '5 strokes']], { efforts:sledN, work:'Row start', restSec:90 });
-      rowStart.guided = { logOnly:true, rounds:sledN, steps:[{label:'Start', secs:10, sub:'5 max-power strokes from a dead stop'}], restSec:90,
-        entry:{ per:'round', label:'Metres this start', unit:'m', endLabel:'Total metres' } };
-      return partsSess('Sprint & Power \u2014 Gym (calf)', 40, [
-        part('Warm-up', '10 min: easy bike, hips, t-spine, 3 progressive 5 s bike efforts.'),
-        part('Bike Accelerations', accReps + ' \u00d7 6 s all-out bike sprints, 90 s easy spin between. Level ' + LS + ' of 5.', bikeAcc),
-        part('Row Power Starts', sledN + ' \u00d7 5 max-power strokes from a dead stop, 90 s rest.', rowStart),
-        bwPart('Med Ball Rotational Throw', '3 \u00d7 4 each side. Feet planted, throw into a wall.', 3, 60),
-        bwPart('Med Ball Chest Pass', '3 \u00d7 5. Explosive, feet planted.', 3, 60)
-      ]);
+  // ── main-lift loading ─────────────────────────────────────────────────────
+  function mainSets(lift){
+    var dl = lift === 'deadlift';
+    if(P.ph === 0) return dl ? flat(lift, 5, 75, 3) : flat(lift, 5, 70, 5);
+    if(P.ph === 5) return flat(lift, 5, 65, 5);
+    if(P.test) return flat(lift, 3, 60, 3);
+    if(P.singles) return ramp(lift, [70, 80, 90, 90, 90, 75, 75, 75], [3, 2, 1, 1, 1, 3, 3, 3]);
+    if(P.taper) return ramp(lift, [70, 80, 87.5], [3, 2, 1]);
+    if(w === 2) return [set1(lift, 60, 5), set1(lift, 70, 3), set1(lift, 77.5, 8, true), set1(lift, 65, 8), set1(lift, 65, 8), set1(lift, 65, 8)];
+    if(w === 13) return [set1(lift, 60, 5), set1(lift, 70, 3), set1(lift, 80, 8, true)];
+    if(deload) return flat(lift, 3, 60, 5);
+    if(P.ph === 1){
+      if(P.b === 0) return wib === 2 ? flat(lift, 4, 65, 9) : flat(lift, 5, 67.5, 8);
+      if(P.b === 1) return wib === 1 ? flat(lift, 4, 67.5, 8) : wib === 2 ? flat(lift, 4, 70, 7) : flat(lift, 5, 72.5, 6);
+      return lastAmrap(flat(lift, 4, [75, 77.5, 80][wib - 1], 5));
     }
-    if(taper){
-      return partsSess('Sprint & Power — Taper', 30, [
-        part('Sprint Warm-up', '12 min: A-skips, B-skips, wall drills, 3 build-ups.'),
-        part('Acceleration Sprints', '4 × 20 m at 90%, walk back to the phone. Smooth and fast, nothing to prove today.', accField, accGym),
-        part('Agility Rehearsal', 'One 5-10-5 and one 3-cone, smooth, to rehearse Saturday. Not timed.')
-      ], [CONE_PHONE, 'Cone at 20 m straight out: acceleration sprints.', coneAgility('5-10-5 Shuttle'), coneAgility('3-Cone Drill')],
-         { lane: [{ m:20, label:'Sprints' }], agility: ['5-10-5', '3-cone'] });
+    if(P.ph === 2){
+      if(P.b === 0) return flat(lift, 4, [72, 75, 78][wib - 1], 4);
+      if(P.b === 1) return flat(lift, 5, [77, 80, 83][wib - 1], 3);
+      return flat(lift, 6, [82, 85, 88][wib - 1], 2);
     }
-    if(t === 1){
-      return partsSess('Sprint & Power (Gym)', 45, [
-        part('Sprint Warm-up', '12 min: bike, A-skips, wall drills, 3 fast prowler build-ups.'),
-        part('Acceleration Sprints', accReps + ' × 10 m prowler sprints, 90 s rest. Level ' + LS + ' of 5.', accGym),
-        part('Resisted Sprints', sledN + ' × 15 m heavy sled, 2 min rest.', sled),
-        bwPart('Lateral Bound', '3 × 4 each side. Stick each landing for a second.', 3, 60),
-        bwPart('Seated Box Jump', '3 × 3. Sit on a bench, explode onto the box, step down.', 3, 60)
-      ]);
+    if(P.ph === 3){
+      if(dl) return flat(lift, 8, [60, 65, 70][wib - 1], 1);
+      // The real lift (weeks 1, 3) works up to a heavy double; the variation (week 2) to a heavy triple, lighter.
+      if(wib === 2) return ramp(lift, [60, 67.5, 72.5, [75, 77.5, 80][P.b]], [3, 3, 3, 3]);
+      var top = [87.5, 90, 92.5][P.b];
+      return ramp(lift, [60, 70, 80, top - 5, top], [3, 2, 1, 1, 2]);
     }
-    var agilName = (t % 2 === 1) ? '5-10-5 Shuttle' : '3-Cone Drill';
-    var agil = libSpec((t % 2 === 1) ? 'draft-shuttle' : 'draft-3cone', agilName, 'intervals', 'avg_split', 'Average time',
-      '4 REPS · REST 60 s', 'Alternate directions. Clean cuts, low hips. Tap Done as you finish at the phone; every rep time is kept.',
-      [[agilName, '1 rep']], { efforts:4, work:agilName, restSec:60 });
-    agil.scoreType = 'reps'; agil.scoreLabel = 'Reps done';
-    agil.guided = { cycle:true, rounds:4, steps:[{label:agilName, secs:8, sub:'Go on the beep, alternate directions, tap Done at the phone'}], restSec:60,
-      entry:{ per:'end', endLabel:'Reps done', prefillRounds:true } };
-    // v4.9.385 — gym version: the same drill on the gym floor if there is room (about
-    // 10 x 5 m), otherwise a lateral cone shuffle that trains the same cut.
-    var agilGym = libSpec('draft-agil-gym', 'Agility (gym) — ' + agilName + ' or Lateral Shuffle', 'intervals', 'avg_split', 'Average time',
-      '4 REPS · REST 60 s',
-      'Same drill on the gym floor if you have about 10 x 5 m clear. No room: two cones 5 m apart, shuffle out and back twice, touch each cone. Alternate lead side.',
-      [[agilName + ' / shuffle', '1 rep']], { efforts:4, work:agilName + ' (gym)', restSec:60 });
-    agilGym.scoreType = 'reps'; agilGym.scoreLabel = 'Reps done';
-    agilGym.guided = { rounds:4, steps:[{label:'Agility', secs:8, sub:'Go on the beep, alternate sides'}], restSec:60,
-      entry:{ per:'end', endLabel:'Reps done', prefillRounds:true } };
-    var plyo = [null, null, ['Hurdle Hops (low)', '3 × 5'], ['Single-Leg Bounds', '3 × 4 / leg'], ['Depth Jump to Broad', '3 × 3']][t] || ['Bounds', '3 × 5'];
-    return partsSess('Sprint & Power', 45, [
-      part('Sprint Warm-up', '12 min: A-skips, B-skips, wall drills, 3 build-ups to 90% out and back.'),
-      part('Acceleration Sprints', accReps + ' × ' + accDist + ' m, walk back to the phone, 90 s rest. Level ' + LS + ' of 5. Gym version listed too.', accField, accGym),
-      part('Up-Down Starts', sledN + ' × 15 m from lying down, walk back to the phone, 90 s rest. Gym version listed too.', upStart, sledGym),
-      part(agilName, '4 reps, 60 s rest, alternate directions. Starts and finishes at the phone. Gym version listed too.', agil, agilGym),
-      bwPart(plyo[0], plyo[1] + '. Stick every landing.', parseInt(plyo[1], 10) || 3, 60)
-    ], [CONE_PHONE].concat(accDist === 15
-        ? ['Cone at 15 m straight out: acceleration sprints and up-down starts.']
-        : (accDist < 15 ? ['Cone at ' + accDist + ' m straight out: acceleration sprints.', 'Cone at 15 m, same line: up-down starts.']
-                        : ['Cone at 15 m straight out: up-down starts.', 'Cone at ' + accDist + ' m, same line: acceleration sprints. Use it for the warm-up build-ups too.']))
-      .concat([coneAgility(agilName)]),
-      { lane: (accDist === 15 ? [{ m:15, label:'Sprints + up-downs' }] : [{ m:15, label:'Up-downs' }, { m:accDist, label:'Sprints' }]),
-        agility: [agilName === '5-10-5 Shuttle' ? '5-10-5' : '3-cone'] });
+    return P.b === 0 ? flat(lift, 5, [75, 77.5, 80][wib - 1], 5) : flat(lift, 5, [82.5, 85, 87.5][wib - 1], 3);
   }
-
-  // ════ TUE — UPPER, MAX EFFORT ═══════════════════════════════════════════════
-  if(day === 2){
-    if(taper){
-      return sess('Upper — Taper', 45, [
-        { name:'Bench Press — Taper', format:'percentage_sets', rest:150, sets:flat('bench', 3, 80, 2), note:'Fast and crisp. Leave plenty in the tank.' },
-        std('Weighted Pull-Up — Taper', 3, 2, 'Use your Week 2 load.'),
-        SS('Incline DB Press / Chest-Supported DB Row', 2, 90, 'Incline DB Press', '10 reps', 'Chest-Supported DB Row', '10 reps')
-      ]);
+  function mainNote(lift){
+    if(P.ph === 0) return 'Holding week: smooth, crisp reps. 2-3 min rest.';
+    if(P.ph === 5) return 'Easy strength: never to failure. Leave 3+ reps in the tank.';
+    if(P.test) return 'Test week primer: light, fast, done in 15 minutes.';
+    if(P.singles) return 'Three heavy singles at 90 %, then 3 \u00d7 3 at 75 %. 3-4 min between singles.';
+    if(P.taper) return 'Taper: one single at 87.5 %, then go home.';
+    if(w === 2) return 'CALIBRATION: the 77.5 % set is as many reps as you can with 2 left in the tank (max 8). That set sets your max for the year; then 3 \u00d7 8 at 65 %. 3 min rest.';
+    if(w === 13) return 'AMRAP CHECK: the 80 % set is as many reps as you can with 1-2 left in the tank (max 8). It resets your max for Phase 2.';
+    if(deload) return 'Deload: easy, perfect reps. 2 min rest.';
+    if(P.ph === 1) return (P.b === 2 ? 'Last set: as many reps as you can with 1-2 left (it can raise your max). ' : '') + '3 min rest.';
+    if(P.ph === 2){
+      if(lift === 'deadlift') return 'Reset every rep. 3 min rest.';
+      return [lift === 'squat' ? 'ECCENTRIC: 5 s down every rep, drive up. ' : 'ECCENTRIC: 5 s lowering every rep. ',
+              'ISOMETRIC: 3 s dead pause at the bottom, stay tight, then drive. ',
+              'REACTIVE: down under control, explode out of the bottom. '][P.b] + '3 min rest.';
     }
-    var ME_U = [null,
-      { n:'Floor Press',                 sets:ramp('bench', [55, 65, 72.5, 80, 85], [5, 3, 3, 3, 3], true), note:'Work up to a hard 3. Go heavier than the top row if it moves fast.' },
-      { n:'Close-Grip Bench',            sets:ramp('bench', [55, 65, 72.5, 80, 86], [5, 3, 3, 3, 3], true), note:'Index fingers on the smooth. Work up to a hard 3.' },
-      { n:'Paused Bench (2 sec)',        sets:ramp('bench', [55, 67.5, 77.5, 85, 90], [5, 3, 2, 2, 2], true), note:'Full 2-second pause on the chest. Work up to a hard 2.' },
-      { n:'Bench Press — Heavy Single', sets:ramp('bench', [55, 70, 80, 87.5, 92.5], [5, 3, 1, 1, 1], true), note:'Work up to a heavy single at about RPE 9. Not a max.' }
-    ][t];
-    var pullTxt = [null, '4 × 4', '4 × 3', '5 × 2', '5 × 2'][t];
-    var pullNote = D.pullLoad > 0
-      ? ('Suggested load: ' + D.pullLoad + ' kg added. ')
-      : 'Pick a load you could do about 6 times. ';
-    var pw = [null, 'Med Ball Chest Pass', 'Plyo Push-Up', 'Med Ball Chest Pass', 'Plyo Push-Up'][t];
-    var fin = [null,
-      afap('Finisher — Pull / Push / Slam', 3, 60, [{name:'DB Renegade Rows (alternating)', reps:10, kg:true},{name:'Push-Ups', reps:10},{name:'Ball Slams', reps:10, kg:true}], 'CrossFit Football style. 3 rounds for time, 60 s rest between. Skip it if you are under-recovered.'),
-      // v4.9.452 — Jon 30 Nov: "Dips are annoying on finisher please just make press ups".
-      afap('Finisher — Push-Ups / Rows / Slams', 3, 60, [{name:'Push-Ups', reps:10},{name:'Barbell Inverted Row', reps:10},{name:'Ball Slams', reps:10, kg:true}], '3 rounds for time. Skip it if you are under-recovered.'),
-      afap('Finisher — Pull / Push / Slam', 4, 45, [{name:'DB Renegade Rows (alternating)', reps:10, kg:true},{name:'Push-Ups', reps:10},{name:'Ball Slams', reps:10, kg:true}], 'Same as Week 1, one more round, shorter rest. Beat your time.'),
-      afap('Finisher — Push-Ups / Rows / Slams', 3, 45, [{name:'Push-Ups', reps:10},{name:'Barbell Inverted Row', reps:10},{name:'Ball Slams', reps:10, kg:true}], 'Beat your last time on this finisher.')
-    ][t];
-    return sess('Upper — Max Effort', 70, [
-      // v4.9.361 — Jon 3 Nov: "Med ball press isn't body weight it used a med ball". Med-ball
-      // slots keep the kg box (ball weight); only the push-up variants are bodyweight.
-      std(pw, 3, 5, 'Power slot. Light and fast, max intent, 2 min rest.', { bodyweight:!/Med Ball/i.test(pw), rest:120 }),
-      { name:ME_U.n, format:'percentage_sets', allow_attempts:true, rest:240, sets:ME_U.sets,
-        note:'MAX EFFORT, done alone: 3-5 min between heavy sets, nothing paired. ' + ME_U.note + ' Log the real weight and reps of your top set: it can raise your bench max.' },
-      std('Weighted Pull-Up', parseInt(pullTxt, 10), pullTxt.replace(/^\d+\s*×\s*/, ''),
-        pullNote + 'Straight sets after the bench, 2-3 min rest. Log the load: hit every rep and it goes up 2.5 kg next week.'),
-      SS((t <= 2 ? 'Incline DB Press / Chest-Supported DB Row' : 'Flat DB Press / 1-Arm DB Row'), 3, 90,
-        (t <= 2 ? 'Incline DB Press' : 'Flat DB Press'), '10 reps', (t <= 2 ? 'Chest-Supported DB Row' : '1-Arm DB Row'), '10 reps'),
-      SS('DB Lateral Raise / Rope Pushdown', 2, 45, 'DB Lateral Raise', 'To failure', 'Rope Triceps Pushdown', 'To failure'),
-      fin
+    if(P.ph === 3){
+      if(lift === 'deadlift') return 'SPEED: every single as fast as possible. 90 s rest.';
+      return 'MAX EFFORT: work up to a heavy ' + (wib === 2 ? 'triple' : 'double') + ' at RPE 9. Stop when the bar slows. 3-5 min between heavy sets.';
+    }
+    return '3 min rest.';
+  }
+  // Rotation of accessories: one set per 3-week block (rotates every block).
+  var r3 = P.gb % 3;
+
+  // ── TEST WEEKS (26, 39, 50) ───────────────────────────────────────────────
+  if(P.test){
+    if(d === 1 || d === 5) return partsSess('Zone 2 \u2014 Test Week', 30, [zone2]);
+    if(d === 2) return sess('Bench Primer \u2014 Test Week', 30, [pctEx('Bench Press', mainSets('bench'), 120, mainNote('bench'), 'bench')]);
+    if(d === 4) return sess('Squat Primer \u2014 Test Week', 30, [pctEx('Back Squat', mainSets('squat'), 120, mainNote('squat'), 'squat')]);
+    if(d === 3) return sess(window._yearDayLabel(w, d), 40, [
+      std('Warm-up', 1, '10 min', 'Bike, hips, ankles, 3 build-up jumps.'),
+      std('Box Jump', 6, 1, 'Build the box height in inches each attempt; log the highest you land cleanly.'),
+      result('Broad Jump (cm)', 'cm', 'Best of 3. Two-foot take-off, landing held.'),
+      result('10 s Bike Peak (cal)', 'cal', 'Assault bike, all out for 10 s from a rolling start. Best of 2, 3 min apart.')
+    ]);
+    if(d === 6) return sess(window._yearDayLabel(w, d), 75, [
+      std('Lift Test Warm-up', 1, '10 min', 'Bike or row, hips, t-spine, shoulders, then empty-bar squat and clean practice.'),
+      { name: 'Back Squat \u2014 1RM Test', format: 'percentage_sets', allow_attempts: true, rest: 240, sets: lastAmrap(ramp('squat', [50, 65, 75, 85, 92.5, 100], [5, 3, 2, 1, 1, 1])),
+        note: 'FIRST: it warms the legs for the cleans. 3-5 min between attempts. Log the heaviest good single.' },
+      { name: 'Power Clean \u2014 1RM Test', format: 'percentage_sets', allow_attempts: true, rest: 180, sets: lastAmrap(ramp('clean', [50, 65, 75, 85, 92.5, 100], [3, 2, 1, 1, 1, 1])),
+        note: 'Work up in singles. Log the heaviest clean you made.' + estNote('clean') },
+      { name: 'Bench Press \u2014 1RM Test', format: 'percentage_sets', allow_attempts: true, rest: 240, sets: lastAmrap(ramp('bench', [50, 65, 75, 85, 92.5, 100], [5, 3, 2, 1, 1, 1])),
+        note: 'Close or medium grip. Pause on the chest. Log the heaviest good single.' }
+    ]);
+    return sess(window._yearDayLabel(w, d), 90, [
+      std('Lift Test Warm-up', 1, '10 min', 'Bike or row, hips, hamstrings, shoulders, then empty-bar deadlift and press practice.'),
+      { name: 'Deadlift \u2014 1RM Test', format: 'percentage_sets', allow_attempts: true, rest: 240, sets: lastAmrap(ramp('deadlift', [50, 65, 75, 85, 92.5, 100], [5, 3, 2, 1, 1, 1])),
+        note: 'Reset every rep. Log the heaviest good single.' },
+      { name: 'Strict Press \u2014 1RM Test', format: 'percentage_sets', allow_attempts: true, rest: 180, sets: lastAmrap(ramp('press', [50, 70, 85, 92.5, 100], [5, 3, 1, 1, 1])),
+        note: 'Heavy, straight after the deadlift. No leg drive.' + estNote('press') },
+      { name: 'Bench 100 kg Rep Test', format: 'max_reps_sets', sets: 1, reps: 'Max reps', load_choices: [100],
+        prev_best: R['Bench 100 kg Rep Test_max'] || 0, prev_best_wt: 100, note: 'Touch the chest, no bounce, full lockout. Goal: 20.' },
+      { name: 'Strict Pull-Up Test', format: 'max_reps_sets', sets: 1, reps: 'Max reps', prev_best: R['Strict Pull-Up Test_max'] || 0,
+        note: 'Dead hang every rep, chin over the bar. Goal: 20.' }
     ]);
   }
 
-  // ════ THU — LOWER, MAX EFFORT ═══════════════════════════════════════════════
-  if(day === 4){
-    if(taper){
-      return sess('Lower — Taper', 40, [
-        std('Box Jump', 2, 3, 'Step down. Crisp.', { bodyweight:true, rest:90 }),
-        { name:'Back Squat — Taper', format:'percentage_sets', rest:150, sets:flat('squat', 3, 75, 2), note:'Fast and crisp. Leave plenty in the tank.' },
-        SS('Bulgarian Split Squat / Bench Reverse Hyper', 2, 90, 'Bulgarian Split Squat (DBs)', '8 / leg', 'Bench Reverse Hyper', '12 reps')
-      ]);
-    }
-    var ME_L = [null,
-      { n:'Box Squat (parallel)',          lift:'squat',    sets:ramp('squat', [50, 62.5, 72.5, 80, 86], [5, 3, 3, 3, 3], true), note:'Sit back to a parallel box, pause, explode up. Work up to a hard 3.' },
-      { n:'Deficit Deadlift (5 cm)',       lift:'deadlift', sets:ramp('deadlift', [50, 62.5, 70, 77.5, 82.5], [5, 3, 3, 3, 3], true), note:'Stand on a 5 cm plate. Work up to a hard 3. This attacks your slow start off the floor.' },
-      { n:'Front Squat',                   lift:'squat',    sets:ramp('squat', [45, 55, 65, 72.5, 78], [5, 3, 2, 2, 2], true), note:'Elbows high. Work up to a hard 2.' },
-      { n:'Back Squat — Heavy Single', lift:'squat',   sets:ramp('squat', [50, 65, 77.5, 87.5, 92.5], [5, 3, 1, 1, 1], true), note:'Work up to a heavy single at about RPE 9. Not a max.' }
-    ][t];
-    var L2 = [null,
-      { n:'Romanian Deadlift',            sets:flat('deadlift', 3, 60, 5) },
-      { n:'Paused Back Squat (2 sec)',    sets:flat('squat', 3, 70, 3) },
-      { n:'Deadlift — Triples',      sets:flat('deadlift', 3, 77.5, 3) },
-      { n:'Deadlift — Heavy Doubles', sets:flat('deadlift', 2, 85, 2) }
-    ][t];
-    var finL = [null,
-      std('Prowler Push', 6, '25 m', 'Rest 60 s. Record the load.'),
-      afap('Finisher — Slams & Swings', 5, 30, [{name:'Ball Slams', reps:5, kg:true},{name:'KB Swings', reps:10, kg:true}], '5 rounds, 30 s rest. Skip it if you are under-recovered.'),
-      std('Prowler Push', 8, '20 m', 'Rest 60 s. Record the load: match or beat Week 1.'),
-      std('Prowler Push', 5, '20 m', 'Heavy. Rest 90 s. Record the load.')
-    ][t];
-    return sess('Lower — Max Effort', 70, [
-      std((t % 2 === 1) ? 'Box Jump' : 'Broad Jump', 3, 3, 'Power slot. Full reset each rep. Stick the landing.', { bodyweight:true, rest:120 }),
-      { name:ME_L.n, format:'percentage_sets', allow_attempts:true, rest:240, sets:ME_L.sets,
-        note:'MAX EFFORT, done alone: 3-5 min between heavy sets. ' + ME_L.note + ' Log the real weight and reps of your top set.' },
-      { name:L2.n, format:'percentage_sets', rest:180, sets:L2.sets, note:'Straight sets after the max effort lift. 3 min rest.' },
-      // v4.9.375, v4.9.376 — Jon 5 Nov: back extension is across the gym from the split-squat bench, and RDL is already earlier in the session.
-      // Reverse hyper on the SAME bench: lie face down, hips at the end, raise both legs.
-      SS((t <= 2 ? 'Bulgarian Split Squat / Bench Reverse Hyper' : 'DB Reverse Lunge / Single-Leg Hip Thrust'), 3, 90,
-        (t <= 2 ? 'Bulgarian Split Squat (DBs)' : 'DB Reverse Lunge'), (t <= 2 ? '8 / leg' : '10 / leg'),
-        (t <= 2 ? 'Bench Reverse Hyper' : 'Single-Leg Hip Thrust'), (t <= 2 ? '12 reps' : '10 / leg')),
-      // v4.9.467 — Jon 17 Dec, in the gym: "I don't have a glute hamstring type machine to superset the reverse
-      // lunges today". No Nordic anchor either, so Weeks 3+ pair the lunge with the bench reverse hyper too.
-      // v4.9.468 — then: "None of the benches are high enough and no plyo boxes". Single-leg hip thrust:
-      // shoulders on ANY bench, so it works in every gym. (Leg curl machine / Swiss ball curl are fine swaps.)
-      // v4.9.403 — Jon 12 Nov: forgot the ab wheel, did leg raises; wants BOSU ab chair leg raises here from now on.
-      // v4.9.451 — Jon 28 Nov: "need a bit more flexibility on the max reps abs bit - depending on where I'm
-      // at depends on what can do ... 4 or 5 different supersets to pick from ... or individual exercises I
-      // can combine on the day but all combinations are saved so can benchmark". A CHOICE SLOT: his last
-      // pick is the default; every movement keeps its own history, so each pairing benchmarks itself.
-      window.draftChoiceSS(s, 'L-ham-abs', 2, 45),
-      finL
-    ]);
-  }
-
-  // ════ SAT — SPEED UPPER (+ PHX Core session scheduled beside it) ════════════
-  if(day === 5){
-    var deB = [null, 50, 55, 60, 50][t];
-    var dePct = clampPct(deB + adjU);
-    var deSets = (t === 4) ? 6 : 9;
-    var ohp = [null, [3, 5, 70], [3, 4, 75], [3, 3, 80], [2, 3, 82.5]][t];
-    var rb = D.repBench > 0 ? D.repBench : kgOf('bench', 60);
-    var pwS = [null, 'Med Ball Overhead Throw', 'Clapping Push-Up', 'Med Ball Overhead Throw', 'Clapping Push-Up'][t];
-    // v4.9.378 — Jon 5 Nov: "split the field testing and gym sessions up on the weekend".
-    // The week-2 field tests are now their own session (draftOpenFieldTests) on the same
-    // Saturday; this one is the gym half only.
-    return sess('Speed Upper', 75, [].concat([
-      std(pwS, 3, (t % 2 === 1) ? 3 : 5, 'Power slot. Max intent, 2 min rest.', { bodyweight:!/Med Ball/i.test(pwS), rest:120 }),
-      // v4.9.383 — Jon 7 Nov: the note says rotate grips but the sets did not show which.
-      // Each set now carries its grip: close, medium, wide, repeating.
-      { name:'Speed Bench (mini bands)', format:'percentage_sets', rest:60, sets:flat('bench', deSets, dePct, 3).map(function(x, gi){ x.label = 'Grip: ' + ['Close', 'Medium', 'Wide'][gi % 3]; return x; }),
-        note:'Bar weight shown; add light bands if you have them. 60 s rest, rotate three grip widths. Every rep FAST. ' +
-             (adjU ? ('Load adjusted ' + (adjU > 0 ? '+' : '') + adjU + '% from your ratings. ') : '') +
-             'Rate it at the end: if it felt like a grind, next week drops 5%.' },
-      { name:'Strict Press', format:'percentage_sets', rest:180, sets:flat('press', ohp[0], ohp[2], ohp[1]),
-        note:'Straight sets, 3 min rest. No leg drive.' + estNote('press') },
-      { name:'Bench Rep Set', format:'max_reps_sets', sets:1, reps:'Max reps', load_choices:[rb],
-        prev_best:(s.records && s.records['Bench Rep Set_max']) || 0, prev_best_wt:rb,
-        note:'One all-out set at ' + rb + ' kg. Builds toward 102.5 kg × 20. Hit 20 and the load goes up 2.5 kg next week.' },
-      // v4.9.384 — Jon 7 Nov: "can this actually be a prescribed rep - for chins this needs
-      // to always be the case". Pull-ups are a NUMBER: test max minus 2 (min 1).
-      SS('Flat DB Bench / Strict Pull-Up', 3, 90, 'Flat DB Bench', '12 reps', 'Strict Pull-Up', _draftPullReps(s) + ' reps',
-         'Pull-ups set from your pull-up test (' + (_draftPullMax(s) || 'not tested yet') + ') minus 2. Same number every set.'),
-      SS('Band Face Pull / DB Hammer Curl', 2, 45, 'Band Face Pull', 'To failure', 'DB Hammer Curl', 'To failure')
+  // ── MONDAY — CONDITIONING (library A / B / C by week in block; deload = Zone 2) ──
+  if(d === 1){
+    if(P.ph === 0) return partsSess('Conditioning \u2014 15/15 Bike', 30, [f1515(2, 8), gtg]);
+    if(deload || P.singles || P.taper) return partsSess('Conditioning \u2014 Zone 2', 35, [zone2, gtg]);
+    var L = [null,
+      [machine('titan-tartarus'), f1515(2, 8 + P.b), lib('aerobic-bikerow')],
+      [bikeSprints(10), machine('wod-leg-row'), rhie(6)],
+      [rhie(8), machine('titan-tartarus'), lib('aerobic-grind')],
+      [machine('titan-tartarus', 4), f1515(1, 10), bikeSprints(6)]][P.ph][wib - 1];
+    var nm = L ? (L.name || 'Conditioning') : 'Conditioning';
+    return partsSess('Conditioning \u2014 ' + nm, 40, clean([
+      part('Warm-up', '8 min easy bike or row, building the last 2 minutes.'),
+      L ? part(nm, [(L.movements || []).map(function(m){ return m.name + (m.detail ? ' \u2014 ' + m.detail : ''); }).join('. '),
+                    L.guided && L.guided.logOnly && L.guided.entry && L.guided.entry.unit === 'time' ? 'Enter the monitor time for each rep (1:38, 1.38 or 138). The rest starts when you enter it.' : '',
+                    L.note || '', L.id === 'aerobic-grind' ? 'The runs are on the treadmill.' : ''].filter(Boolean).join('. ').replace(/\.\s*\./g, '.'), L) : null,
+      gtg
     ]));
   }
 
-  // ════ SUN — SPEED LOWER (+ PHX WOD finisher scheduled beside it) ════════════
-  if(day === 6){
-    var pcl = [null, [6, 70], [6, 72.5], [6, 75], [5, 77.5]][t];
-    var dsq = [null, [10, 50], [10, 55], [10, 60], [6, 50]][t];
-    var ddl = [null, [6, 60], [6, 65], [6, 70], [4, 60]][t];
-    return sess('Speed Lower', 75, [
-      { name:'Power Clean', format:'percentage_sets', rest:90, sets:flat('clean', pcl[0], pcl[1], 2),
-        note:'Power slot. Fast and crisp, reset each rep.' + estNote('clean') },
-      { name:'Speed Box Squat (band)', format:'percentage_sets', rest:90, sets:flat('squat', dsq[0], clampPct(dsq[1] + adjL), 2),
-        note:'Bar weight shown; add a light band if you have one. 90 s rest. Sit, pause, EXPLODE. ' +
-             (adjL ? ('Load adjusted ' + (adjL > 0 ? '+' : '') + adjL + '% from your ratings. ') : '') +
-             'Rate it at the end: a grind drops next week 5%.' },
-      // v4.9.386 — Jon 7 Nov: 1 min rest on speed upper, 90 s on speed squat / deadlift.
-      { name:'Speed Deadlift', format:'percentage_sets', rest:90, sets:flat('deadlift', ddl[0], clampPct(ddl[1] + adjL), 1),
-        note:'One fast single, then 90 s rest. Reset each rep. Pull as fast as you can.' },
-      SS('Barbell Hip Thrust / Copenhagen Plank', 3, 90, 'Barbell Hip Thrust', '10 reps', 'Copenhagen Plank', '20 s / side', 'Adductors matter for a back-rower: they take the hit in every tackle.'),
-      SS('Standing Calf Raise / Hanging Knee Raise', 2, 45, 'Standing Calf Raise', 'To failure', 'Hanging Knee Raise', 'To failure')
+  // ── FRIDAY — RECOVERY (optional) ──
+  if(d === 5) return partsSess('Recovery \u2014 Zone 2 + Mobility', 40, [zone2, part('Mobility \u2014 10 min', 'Hips, ankles, t-spine, pecs. Slow, nothing forced.'), gtg]);
+
+  // ── WEDNESDAY — SPEED & POWER (Power A odd weeks, Power B even), then core ──
+  if(d === 3){
+    var powA = (w % 2 === 1);
+    var hc = std('Hang Clean (technique)', 5, 2, 'Light and crisp, from just above the knee. ' + (M('clean') ? 'About ' + PC(M('clean'), 65) + ' kg.' : ''), { rest: 90 });
+    var ex3 = powA ? [
+      std('Box Jump', 5, 3, 'Log the box height (inches) every set; build it up. Step down, never jump down.', { rest: 90 }),
+      std('Med Ball Scoop Toss', 4, 3, 'Ball weight in the kg box. Hips first, throw it high and far.', { rest: 60 }),
+      std('Bike Sprints \u2014 6 s', 1, 'For score', 'Six 6-second sprints, 60 s easy between.', { guidedSpec: (function(){ var b = bikeSprints(6); b.id = 'yr-bike-6s'; b.name = 'Bike Sprints \u2014 6 s'; b.guided.steps[0].secs = 6; b.format = '6 \u00d7 6 s \u00b7 60 s EASY'; return b; })() }),
+      hc
+    ] : [
+      std('Broad Jump', 5, 2, 'Two-foot take-off, stick the landing. Log your best in the notes.', { rest: 90 }),
+      std('Med Ball Slam', 4, 5, 'Ball weight in the kg box. Full extension, slam through the floor.', { rest: 60 }),
+      std('KB Swing', 5, 10, '24 kg. Hips snap, bell floats to chest height.', { rest: 60 }),
+      hc
+    ];
+    if(P.ph !== 0) ex3.push(coreBlock());
+    if(P.ph === 5 || P.singles || P.taper) ex3 = ex3.slice(0, 2);
+    return sess((P.ph === 0 ? 'Speed & Power (optional)' : 'Speed & Power \u2014 ' + (powA ? 'A' : 'B')), 40, clean(ex3));
+  }
+
+  // ── CHRISTMAS (51-52): easy strength, three optional full-body days ──
+  if(P.ph === 5){
+    var es = { 2: ['Bench Press', 'bench', 'Back Squat', 'squat'], 4: ['Deadlift', 'deadlift', 'Strict Press', 'press'], 6: ['Back Squat', 'squat', 'Bench Press', 'bench'] }[d];
+    return sess(window._yearDayLabel(w, d), 45, [
+      pctEx(es[0], mainSets(es[1]), 120, mainNote(es[1]), es[1]),
+      pctEx(es[2], flat(es[3], 3, 65, 5), 120, 'Easy: 3 reps in the tank.', es[3]),
+      SS('Chin-Up / Push-Up', 3, 60, 'Chin-Up', String(chinReps), 'Push-Up', '15', 'Easy, crisp reps.')
     ]);
   }
-  return null;
+
+  // ── HOLDING WEEK (4-10 Jan): CrossFit Football style — a primary lift, then a conditioning set ──
+  if(P.ph === 0){
+    if(d === 2) return sess(window._yearDayLabel(w, d), 60, clean([
+      pctEx('Bench Press', mainSets('bench'), 150, 'Close or medium grip. ' + mainNote('bench'), 'bench'),
+      std('Weighted Pull-Up', 4, 5, pullNote + '2 min rest.'),
+      finisher('wod-hammerfall', 'Conditioning set.')
+    ]));
+    if(d === 4) return sess(window._yearDayLabel(w, d), 60, clean([
+      pctEx('Back Squat', mainSets('squat'), 150, mainNote('squat'), 'squat'),
+      SS('Romanian Deadlift / Copenhagen Plank', 3, 90, 'Romanian Deadlift', ld('Romanian Deadlift', '8', 'deadlift', 0.5), 'Copenhagen Plank', '20 s / side'),
+      finisher('wod-leg-row', 'Conditioning set.')
+    ]));
+    if(d === 6) return sess(window._yearDayLabel(w, d), 60, clean([
+      pctEx('Strict Press', mainSets('press'), 150, 'No leg drive. ' + mainNote('press'), 'press'),
+      SS('Chin-Up / Chest-Supported DB Row', 4, 90, 'Chin-Up', String(chinReps), 'Chest-Supported DB Row', ld('Chest-Supported DB Row', '10', 'bench', 0.25, true)),
+      finisher('wod-hermes', 'Conditioning set.')
+    ]));
+    return sess(window._yearDayLabel(w, d), 70, clean([
+      pctEx('Power Clean', flat('clean', 5, 65, 3), 120, 'Crisp, fast elbows. 2 min rest.', 'clean'),
+      pctEx('Deadlift', mainSets('deadlift'), 180, mainNote('deadlift'), 'deadlift'),
+      finisher('titan-atlas', 'Conditioning set: every 25 m length is a tick.')
+    ]));
+  }
+
+  var hasStretch = !deload && !P.singles && !P.taper;
+  // ── TUESDAY — UPPER HEAVY ──
+  if(d === 2){
+    var benchName = (P.ph === 3 && wib === 2) ? 'Floor Press' : 'Bench Press';
+    var press2 = [
+      pctEx('Strict Press', flat('press', 4, deload ? 60 : 70, 6), 120, 'No leg drive. 2 min rest.', 'press'),
+      std('Incline DB Press', 4, ld('Incline DB Press', '8', 'bench', 0.25, true), 'Neutral or slight-angle grip. 90 s rest.'),
+      pctEx('Close-Grip Bench', flat('bench', 4, deload ? 55 : 67.5, 6), 120, 'Index fingers on the smooth. 2 min rest.', 'bench')][r3];
+    var rows = [
+      SS('Pendlay Row / Band Pull-Apart', 4, 75, 'Pendlay Row', ld('Pendlay Row', '8', 'bench', 0.55), 'Band Pull-Apart', '20'),
+      SS('Chest-Supported DB Row / Face Pull', 4, 75, 'Chest-Supported DB Row', ld('Chest-Supported DB Row', '10', 'bench', 0.25, true), 'Face Pull', '15 (light)'),
+      SS('Single-Arm DB Row / Band External Rotation', 4, 75, 'Single-Arm DB Row', ld('Single-Arm DB Row', '10 / side', 'bench', 0.3), 'Band External Rotation', '15 / side')][r3];
+    var arms = [
+      SS('EZ-Bar Curl / Rope Pushdown', 3, 60, 'EZ-Bar Curl', ld('EZ-Bar Curl', '12', 'bench', 0.25), 'Rope Pushdown', '12'),
+      SS('Hammer Curl / Overhead Triceps Extension', 3, 60, 'Hammer Curl', ld('Hammer Curl', '12', 'bench', 0.12, true), 'Overhead Triceps Extension', '12'),
+      SS('DB Curl / Close-Grip Push-Up', 3, 60, 'DB Curl', ld('DB Curl', '12', 'bench', 0.1, true), 'Close-Grip Push-Up', '15')][r3];
+    var pullSets = deload ? 3 : [0, 4, 4, 5, 5][P.ph], pullR = deload ? 3 : [0, 5, 4, 3, 3][P.ph];
+    return sess('Upper \u2014 Heavy', 70, clean([
+      pctEx(benchName, mainSets('bench'), 180, 'Close or medium grip. ' + mainNote('bench'), 'bench'),
+      std('Weighted Pull-Up', pullSets, pullR, pullNote + '2-3 min rest.'),
+      press2, rows, deload ? null : arms
+    ]));
+  }
+  // ── THURSDAY — LOWER HEAVY ──
+  if(d === 4){
+    var sqName = (P.ph === 3 && wib === 2) ? 'Box Squat (parallel)' : 'Back Squat';
+    var bottom = null;
+    if(!deload && !P.singles && !P.taper){
+      if(P.ph === 1) bottom = P.b < 2 ? pctEx('Box Squat (below parallel)', flat('squat', P.b === 0 ? 5 : 4, P.b === 0 ? [60, 65, 70][wib - 1] : [70, 72.5, 75][wib - 1], 3), 120, 'HIP DRIVE: sit back to a box just below parallel, full pause, drive the hips up. Log the box height. 2 min rest.', 'squat')
+                                    : pctEx('Pause Squat (3 s)', flat('squat', 4, [72, 75, 78][wib - 1], 3), 120, '3 s dead stop at the bottom, then drive. 2 min rest.', 'squat');
+      if(P.ph === 2) bottom = P.b === 0 ? std('Bulgarian Split Squat', 3, ld('Bulgarian Split Squat', '8 / leg', 'squat', 0.15, true), 'Heavy dumbbells. 90 s rest.')
+                            : P.b === 1 ? pctEx('Pin Squat', flat('squat', 4, 70, 3), 120, 'Pins just below parallel. Start each rep from a dead stop on the pins. 2 min rest.', 'squat')
+                            : pctEx('Box Squat (band)', flat('squat', 6, 55, 2), 60, 'SPEED: bands, sit to the box, explode up. Log band colour and wraps. 60 s rest.', 'squat');
+      if(P.ph === 3) bottom = pctEx('Front Squat', flat('squat', 3, 62.5, 5), 120, 'Upright, elbows high. 2 min rest.', 'squat');
+      if(P.ph === 4) bottom = P.b === 0 ? pctEx('Pause Squat (3 s)', flat('squat', 3, 72, 3), 120, '3 s pause. 2 min rest.', 'squat')
+                                        : pctEx('Box Squat (below parallel)', flat('squat', 3, 80, 2), 150, 'Heavy. Full pause on the box, drive. 2.5 min rest.', 'squat');
+    }
+    var hinge = hasStretch ? [
+      std('Romanian Deadlift', 3, ld('Romanian Deadlift', '6', 'deadlift', 0.5), 'Heavy hinge. Bar close, hips back. 2 min rest.'),
+      std('Good Morning', 3, ld('Good Morning', '6', 'squat', 0.3), 'Soft knees, hips back, chest proud. 2 min rest.'),
+      std('Romanian Deadlift', 3, ld('Romanian Deadlift', '6', 'deadlift', 0.55), 'Heavy hinge. 2 min rest.')][r3] : null;
+    var hips = [
+      SS('Barbell Hip Thrust / Copenhagen Plank', 3, 75, 'Barbell Hip Thrust', ld('Barbell Hip Thrust', '8', 'squat', 0.8), 'Copenhagen Plank', '20 s / side'),
+      SS('Bulgarian Split Squat / Wide-Stance Goblet Hold', 3, 75, 'Bulgarian Split Squat', ld('Bulgarian Split Squat', '8 / leg', 'squat', 0.15, true), 'Wide-Stance Goblet Squat (5 s hold)', ld('Wide-Stance Goblet Squat (5 s hold)', '5', 'squat', 0.2)),
+      SS('DB Walking Lunge / Copenhagen Plank', 3, 75, 'DB Walking Lunge', ld('DB Walking Lunge', '10 / leg', 'squat', 0.15, true), 'Copenhagen Plank', '25 s / side')][r3];
+    return sess('Lower \u2014 Heavy', 70, clean([
+      pctEx(sqName, mainSets('squat'), 180, mainNote('squat'), 'squat'),
+      bottom, hinge, deload ? null : hips
+    ]));
+  }
+  // ── SATURDAY — UPPER VOLUME & SPEED ──
+  if(d === 6){
+    var spPct = (P.ph === 4 ? 50 : P.ph === 2 ? [55, 57.5, 60][wib - 1] : [50, 52.5, 55][wib - 1]) + (D.speedAdj.upper || 0);
+    var ohp = P.ph === 3 ? pctEx('Push Press', flat('press', 5, [75, 80, 85][wib - 1], 3), 120, 'Short dip, big drive. Stop if the pec or shoulder complains. 2 min rest.', 'press')
+                         : pctEx('Strict Press', flat('press', 4, deload ? 60 : (P.ph === 4 ? 75 : [67.5, 70, 72.5][wib - 1]), P.ph === 4 ? 4 : 6), 120, 'No leg drive. 2 min rest.', 'press');
+    var back = [
+      SS('Chin-Up / DB Lateral Raise', 4, 75, 'Chin-Up', String(chinReps), 'DB Lateral Raise', ld('DB Lateral Raise', '12', 'bench', 0.06, true)),
+      SS('Chin-Up / Rear Delt Fly', 4, 75, 'Chin-Up', String(chinReps), 'Rear Delt Fly', ld('Rear Delt Fly', '15', 'bench', 0.05, true)),
+      SS('Chin-Up / Band Pull-Apart', 4, 75, 'Chin-Up', String(chinReps), 'Band Pull-Apart', '20')][r3];
+    var rep100 = (wib === 3 && hasStretch) ? { name: 'Bench 100 kg Reps', format: 'max_reps_sets', sets: 1, reps: 'Max reps', load_choices: [100],
+      prev_best: R['Bench 100 kg Reps_max'] || 0, prev_best_wt: 100, note: 'STRETCH GOAL 20. Close or medium grip, touch the chest, no bounce. Stop 1 rep short of failure.' } : null;
+    var fin = deload || P.singles || P.taper ? null : finisher(_YEAR_FINISH[P.gb % _YEAR_FINISH.length], 'Finisher for this block: beat it every time it comes round.');
+    return sess('Upper \u2014 Volume & Speed', 65, clean([
+      pctEx('Speed Bench (mini bands)', flat('bench', P.taper ? 5 : 9, spPct, 3), 60, 'SPEED: every rep fast, 60 s rest. Close or medium grip. Log band colour and wraps.', 'bench'),
+      ohp, back, rep100, fin
+    ]));
+  }
+  // ── SUNDAY — LOWER POWER ──
+  var pcl = P.singles ? ramp('clean', [70, 80, 85], [2, 1, 1]) : P.taper ? flat('clean', 3, 70, 2)
+          : deload ? flat('clean', 3, 65, 2)
+          : P.ph === 1 ? flat('clean', 5, [65, 70, 72.5][wib - 1], 3)
+          : P.ph === 2 ? flat('clean', 5, [75, 77.5, 80][wib - 1], 2)
+          : P.ph === 3 ? flat('clean', 6, [75, 80, 85][P.b], 2) : flat('clean', 4, [80, 82.5, 85][wib - 1], 2);
+  var dlName = P.ph === 3 ? 'Speed Deadlift' : 'Deadlift';
+  return sess('Lower \u2014 Power', hasStretch ? 80 : 60, clean([
+    pctEx('Power Clean', pcl, 150, 'Fast elbows, catch high. 2-2.5 min rest.', 'clean'),
+    pctEx(dlName, mainSets('deadlift'), P.ph === 3 ? 90 : 180, mainNote('deadlift'), 'deadlift'),
+    hasStretch ? pctEx('Pause Squat (3 s)', flat('squat', 3, P.ph >= 3 ? 70 : 65, 3), 120, 'Second squat day: 3 s pause, crisp. 2 min rest.', 'squat') : null,
+    hasStretch ? pctEx('Paused Bench (2 sec)', flat('bench', 4, P.ph >= 3 ? 72 : (P.ph === 2 ? 70 : 65), 5), 120, 'Third bench day: 2 s pause on the chest. Close or medium grip. Stops if the pec flares.', 'bench') : null,
+    hasStretch ? SS('Single-Leg RDL / Farmers Carry', 3, 75, 'Single-Leg RDL', ld('Single-Leg RDL', '8 / leg', 'deadlift', 0.12, true), 'Farmers Carry', '4 \u00d7 25 m @ 30 kg each') : null
+  ]));
 };
+
+// The old Draft content builder's name, kept for its callers: every session now comes from the year plan.
+window._draftGetSessionRaw = function(week, day, s){ return window._yearSession(week, day, s); };
 
 // ── v4.9.378 — the split-off field-test session ─────────────────────────────
 // Runs through the ordinary lift renderer (result boxes, video timer) but is NOT a
@@ -9745,7 +9499,7 @@ window.draftReconcileCustoms = function(){
   var tries = 0;
   function tick(){
     tries++;
-    try { if(typeof currentSession !== 'undefined' && currentSession && currentSession.user && window.blabGetState && window.blabGetState()){ window.draftReconcileCustoms(); window._draftRepairSat7(); window._draftReschedule1109(); window._draftRepairWed11(); window._draftSeedNote1112(); window._draftReschedule1115(); window._draftCalf1118(); window._draftCarry1119(); window._draftPush1124(); window._draftRamp1202(); window._draftGrip1206(); window._draftWeek1214(); window._draftHybrid1222(); window._draftHybrid1229(); return; } } catch(_e){}
+    try { if(typeof currentSession !== 'undefined' && currentSession && currentSession.user && window.blabGetState && window.blabGetState()){ window._year2027Start(); window.draftReconcileCustoms(); return; } } catch(_e){}
     if(tries < 40 && typeof setTimeout === 'function') setTimeout(tick, 3000);
   }
   if(typeof setTimeout === 'function') setTimeout(tick, 5000);
@@ -9773,7 +9527,7 @@ window.draftStart = function(maxes, startMonday){
   // weeks are different weeks, so carrying them over would show BLAB numbers as "last week".
   if(s.records) Object.keys(s.records).forEach(function(k){ if(_draftIsWkKey(k)) delete s.records[k]; });
   var D = _draftDefaults();
-  D.startMonday = startMonday;
+  D.startMonday = YEAR_START; D.year = 2027;   // v4.9.476 — the calendar is the 2027 year, whatever date it is started on
   s.programme = 'draft';
   s.programme_started = nowISO;
   s.active = true; s.paused = false; delete s.pausedAt;
@@ -9826,8 +9580,10 @@ window.draftAfterSession = function(week, day){
   var changes = [];
   var sess = window.draftGetSessionData(week, day, s);
   var names = (sess && sess.exercises) ? sess.exercises.map(function(e){ return e.name; }) : [];
-  var _cwT = window._draftContentWeek(week, day, s);
-  var isTest = (_cwT.w === 1 || _cwT.w === 6) && (_cwT.d === 5 || _cwT.d === 6);
+  // v4.9.476 — a test session is one that carries a 1RM test; weeks 2 and 13 are calibration weeks: the
+  // top set of a main lift SETS the max either way (Jon skipped the January test: "Skip the test").
+  var isTest = names.some(function(n){ return _DRAFT_LIFT_MAP[n] && _DRAFT_LIFT_MAP[n].test; });
+  var calib = (parseInt(week, 10) === 2 || parseInt(week, 10) === 13);
   function wkRow(name){ var m = R[name + '_wk']; return (m && typeof m === 'object') ? m[String(week)] : null; }
   function todaySets(name){ var b = R[name + '_lastsets']; return (b && b.date === today && Array.isArray(b.sets)) ? b.sets : null; }
   function rpeToday(name){ var r = R[name + '_rpe']; return (r && r.date === today) ? (parseInt(r.rpe, 10) || 0) : 0; }
@@ -9841,10 +9597,10 @@ window.draftAfterSession = function(week, day){
     var implied = e1 / map.ratio;
     var cur = parseFloat(s.maxes[map.lift]) || 0;
     var next;
-    if(map.test) next = _draftR25(implied);
+    if(map.test || (calib && map.ratio === 1)) next = _draftR25(implied);
     else if(implied > cur && cur > 0) next = Math.min(_draftFloor25(implied), _draftFloor25(cur * 1.05));
     else if(cur <= 0) next = _draftFloor25(implied);
-    if(next && next !== cur && (map.test || next > cur)){
+    if(next && next !== cur && (map.test || (calib && map.ratio === 1) || next > cur)){
       s.maxes[map.lift] = next;
       changes.push(map.lift.charAt(0).toUpperCase() + map.lift.slice(1) + ' max ' + (cur || '—') + ' → ' + next + ' kg');
     }
@@ -9868,7 +9624,7 @@ window.draftAfterSession = function(week, day){
       if(!h.length || h[h.length - 1].date !== today) h.push({ date: today, value: v });
       else h[h.length - 1].value = v;
     });
-    ['Bench 102.5 kg Rep Test','Strict Pull-Up Test'].forEach(function(n){
+    ['Bench 100 kg Rep Test','Strict Pull-Up Test'].forEach(function(n){
       if(names.indexOf(n) < 0) return;
       var st = todaySets(n); if(!st || !st[0] || !st[0].reps) return;
       var h2 = D.tests[n] = Array.isArray(D.tests[n]) ? D.tests[n] : [];
@@ -10773,6 +10529,9 @@ window.draftToBeat = function(id, lowerBetter){
 };
 window.draftGuidedBlock = function(ex, dry){
   var spec = ex._guidedSpec; if(!spec || typeof document === 'undefined') return null;
+  // v4.9.476 — a LIBRARY session inside a lift day (a WOD finisher, a core session): its overview opens on
+  // Start (the rule since v4.9.464), the score saves to the library, and the card shows last time's score.
+  if(!spec.guided) return window._yearLibBlock(ex, spec, dry);
   var b = document.createElement('div');
   b.className = 'ex-block';
   b.style.cssText = 'margin:12px 16px;background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:14px;';
@@ -10967,6 +10726,29 @@ setInterval(function(){
     var c = document.getElementById('phx-lib-sclock'); if(c && wd[0] === 'lib' && !window._phxDryRun) c.textContent = txt;
   } catch(_e){}
 }, 1000);
+window._yearLibBlock = function(ex, spec, dry){
+  var b = document.createElement('div');
+  b.className = 'ex-block';
+  b.style.cssText = 'margin:12px 16px;background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:14px;';
+  var all = (typeof _phxScoresAll === 'function') ? _phxScoresAll().filter(function(r){ return r && r.wod_id === spec.id && !r.dry_run; }) : [];
+  var today = _phxLocalISO();
+  var mine = all.filter(function(r){ return _draftLocalDay(r.date) === today; });
+  var prev = all.filter(function(r){ return _draftLocalDay(r.date) !== today; }).pop();
+  var fmt = function(r){ return (typeof phxFormatScore === 'function') ? phxFormatScore(r.score_type, r.score) : r.score; };
+  b.innerHTML = '<div style="font-family:var(--font-d);font-size:16px;font-weight:900;color:var(--text);">' + _esc(ex.name) + '</div>' +
+    '<div style="font-family:var(--font-d);font-size:11px;letter-spacing:1px;color:var(--gold);margin-top:3px;">' + _esc(spec.format || '') + '</div>' +
+    '<ul class="draft-bul" style="margin:6px 0 0;padding-left:18px;font-size:13px;color:var(--text2);line-height:1.5;">' +
+      (spec.movements || []).map(function(m){ return '<li style="margin:2px 0;">' + _esc(m.name + (m.detail ? ' \u2014 ' + m.detail : '')) + '</li>'; }).join('') + '</ul>' +
+    (prev ? '<div style="font-size:12px;font-weight:700;color:var(--gold);margin-top:8px;">To beat: ' + _esc(fmt(prev)) + '</div>' : '') +
+    (mine.length ? '<div style="font-size:13px;color:#7fd18b;font-weight:700;margin-top:8px;">Done today: ' + _esc(fmt(mine[mine.length - 1])) + ' &#10003;</div>' : '') +
+    '<button data-gb="go" style="width:100%;margin-top:10px;padding:14px;background:' + (mine.length ? 'transparent' : 'var(--gold)') + ';border:' + (mine.length ? '1px solid var(--border2)' : 'none') + ';border-radius:var(--radius);font-family:var(--font-d);font-size:14px;font-weight:900;letter-spacing:1px;color:' + (mine.length ? 'var(--text2)' : '#000') + ';cursor:pointer;">' + (mine.length ? 'DO IT AGAIN' : 'OPEN \u2014 ' + _esc(spec.name).toUpperCase()) + '</button>';
+  b.addEventListener('click', function(e){
+    if(!(e.target.closest && e.target.closest('[data-gb="go"]'))) return;
+    if(dry || typeof window._phxOpenOverview !== 'function') return;
+    window._phxOpenOverview(spec.id);
+  });
+  return b;
+};
 window.draftOpenConditioning = function(week, day, sess){
   window._draftOpenWD = [week, day];   // v4.9.373 — the reps listener needs to know which session
   sess = sess || window.blabGetSessionData(week, day);
@@ -43388,10 +43170,12 @@ function _blabCalKey(){
 function _blabCalDefault(){ return { sessions: [], customs: [] }; }
 function _blabCalNormalise(c){
   if(!c || typeof c !== 'object') return _blabCalDefault();
-  return {
+  var o = {
     sessions: Array.isArray(c.sessions) ? c.sessions : [],
     customs:  Array.isArray(c.customs)  ? c.customs  : []
   };
+  if(Array.isArray(c.archive)) o.archive = c.archive;   // v4.9.476 — finished sessions of an earlier plan, kept for history
+  return o;
 }
 window.blabCalGet = function(){
   try {
@@ -46102,6 +45886,14 @@ WOD: [
     note:'4 rounds. Each carry and sprint length is 25m — tap each one as completed.',
     movements:[ _phxMv('Farmers Carry','8 lengths × 25m · 24kg each hand'),
       _phxMv('Sprint','8 lengths × 25m'), _phxMv('Burpees','10 reps') ],
+    config:{ chipper:true, rounds:4 } },
+
+  // v4.9.476 — the 2027 plan is indoors until Jon is under 100 kg: Valkyrie with the sprint lengths on the bike.
+  { id:'wod-valkyrie-bike', name:'Valkyrie (Bike)', cat:'WOD', tier:'CONDITIONING',
+    format:'4 ROUNDS \u2014 AFAP', renderer:'time', scoreType:'time', scoreLabel:'Total time',
+    note:'4 rounds. Each carry length is 25 m \u2014 tick each one. The sprints are on the assault bike.',
+    movements:[ _phxMv('Farmers Carry','8 lengths \u00d7 25m \u00b7 30kg each hand'),
+      _phxMv('Assault Bike','12 cal'), _phxMv('Burpees','10 reps') ],
     config:{ chipper:true, rounds:4 } },
 
   { id:'wod-ajax', name:'Ajax', cat:'WOD', tier:'CONDITIONING',

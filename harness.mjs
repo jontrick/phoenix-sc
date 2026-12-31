@@ -385,7 +385,7 @@ hasNotCode("removeItem('phx_last_write_error');_phxOpenDiagnostic();",
 }
 
 
-has("var APP_VERSION='4.9.475'", 'version is 4.9.475');
+has("var APP_VERSION='4.9.476'", 'version is 4.9.476');
 
 // ── TRAINING — the conditioning screen reopens after iOS kills the app (v4.9.407) ─
 // Browser-proven: open Mon/Wed conditioning → hidden+pagehide → relaunch → #draft-cond back;
@@ -410,7 +410,7 @@ hasCode("window.draftRestBrief(parts[nx]);", 'RESTBRIEF: the between-drills rest
 hasCode("if(a === 'cones'){ window.draftOpenConesFull(sess); return; }", 'CONEMAP: tapping the diagram opens it full screen');
 hasCode("if(ex._guidedSpec && typeof window.draftGuidedBlock === 'function'){", 'BIKEFIN: a lift-day exercise with a guided spec gets the runner, not set rows');
 hasCode("var lastNeed = !!(g.entry && g.entry.per === 'round'", 'BIKEFIN: the last round entry is asked for at the finish');
-hasCode("return (day === 'field') ? o : window._draftApplyCarry(o, week, day, s);", 'CARRY: every Draft session applies moved finishers');
+hasCode("return window._draftApplyCarry(o, week, day, s);", 'CARRY: every year-plan session applies moved finishers (v4.9.476)');
 { // v4.9.453 — one AI model constant; a retired model string must not creep back in at a call site
   const _mm = html.match(/model\s*:\s*['"]claude-[^'"]+['"]/g) || [];
   _mm.length === 0 ? ok('AIMODEL: no hard-coded model at any call site (PHX_AI_MODEL)') : bad('AIMODEL: hard-coded model at a call site: ' + _mm.join(', '));
@@ -1275,12 +1275,12 @@ try {
   // which is hidden from the grid. Note the two counts below now DIFFER by exactly the
   // hidden entries, and that gap is asserted rather than left as an unexplained
   // discrepancy for the next reader to talk themselves out of.
-  wods.length===22 ? ok('exactly 22 WODs in the library (16 Conditioning + 5 Aerobic + 1 hidden paired part)') : bad('expected 22 WODs, got '+wods.length);
+  wods.length===23 ? ok('exactly 23 WODs in the library (17 Conditioning + 5 Aerobic + 1 hidden paired part; v4.9.476 + Valkyrie (Bike))') : bad('expected 23 WODs, got '+wods.length);
   core.length===7  ? ok('exactly 7 Core sessions (v4.9.123: R1/R2/R3 + S1/S2/S3; v4.9.462: + C1 Core Mini)') : bad('expected 7 Core, got '+core.length);
-  all.length===29  ? ok('29 total sessions') : bad('expected 29 sessions, got '+all.length);
+  all.length===30  ? ok('30 total sessions') : bad('expected 30 sessions, got '+all.length);
   // phxWodsByTier is the GRID view and excludes hidden entries, so this is what Jon
   // can actually see and start. The library total above counts the hidden part too.
-  sb2.phxWodsByTier('CONDITIONING').length===16 ? ok('16 Conditioning WODs offered in the grid') : bad('Conditioning count '+sb2.phxWodsByTier('CONDITIONING').length);
+  sb2.phxWodsByTier('CONDITIONING').length===17 ? ok('17 Conditioning WODs offered in the grid') : bad('Conditioning count '+sb2.phxWodsByTier('CONDITIONING').length);
   (() => {
     // The gap between the library and the grid must be exactly the entries marked
     // hidden — nothing else may quietly drop out of the grid unexplained.
@@ -2606,7 +2606,7 @@ has('window.blabTrainingStateOn = function',        'CONTRACT: question-shaped s
   // blabCalMarkCompleted, which had only ever stamped BLAB sessions.
   // v4.9.341: +2 — draftStart and draftReturnToBlab (Training) swap the calendar's
   // BLAB sessions for Draft's and back.
-  const MINE = 38;   // v4.9.474: +1 _draftHybrid1229; v4.9.469: +1 _draftHybrid1222; v4.9.462: +1 _draftWeek1214; v4.9.460: +1 _draftRamp1202; v4.9.378: +1 draftReconcileCustoms; v4.9.382: +1 _draftRepairSat7; v4.9.390: +1 _draftReschedule1109; v4.9.439: +1 draftCarryTargets; v4.9.448: +3 draftPushTestsPlan / draftPushTests / _draftPush1124; v4.9.449: +1 _draftCalWeekNow; v4.9.450: +1 draftUpcomingExerciseNames (Training)
+  const MINE = 39;   // v4.9.476: +1 _year2027Start; v4.9.474: +1 _draftHybrid1229; v4.9.469: +1 _draftHybrid1222; v4.9.462: +1 _draftWeek1214; v4.9.460: +1 _draftRamp1202; v4.9.378: +1 draftReconcileCustoms; v4.9.382: +1 _draftRepairSat7; v4.9.390: +1 _draftReschedule1109; v4.9.439: +1 draftCarryTargets; v4.9.448: +3 draftPushTestsPlan / draftPushTests / _draftPush1124; v4.9.449: +1 _draftCalWeekNow; v4.9.450: +1 draftUpcomingExerciseNames (Training)
   if (n === MINE) ok('CONTRACT: blabCalGet has only its ' + MINE + ' Training call sites');
   else bad(`CONTRACT: blabCalGet is invoked ${n}× in code, expected ${MINE} (all Training's). ` +
            `If you added one, update the count. If a peer added one, that is my internal storage ` +

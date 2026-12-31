@@ -845,3 +845,561 @@ function _nut2ComingCard(tab){
     '<div style="font-family:var(--font-d);font-size:11px;letter-spacing:2px;color:var(--gold);text-transform:uppercase;margin-bottom:6px;">Coming next &middot; ' + what[0] + '</div>' +
     '<div style="font-size:14px;color:var(--text2);line-height:1.5;">' + what[1] + '</div></div>';
 }
+
+
+// ═══ v4.9.477 — one-off seeds and repairs of the 2026 Draft block (Jon, 31 Dec: remove the old plans' code) ═══
+// One-shot, Jon 24 Nov: what he asked for, done with the feature above — testing pushed back 2 weeks,
+// this week's Speed Lower on Saturday (28 Nov) and the Saturday session (now Speed Upper) on Sunday,
+// and the Field Combine kept out of the block (his 18 Nov choice; calf mode no longer covers its new
+// date). His account only, once. Archive after 13 Dec.
+window._draftPush1124 = function(){
+  try {
+    var uid = currentSession && currentSession.user && currentSession.user.id;
+    if(uid !== 'df7fc046-0dd6-4416-b0ce-44b55fa2fb8e') return false;
+    var s = window.blabGetState(); if(!s || s.programme !== 'draft' || !s.draft || s.draft.push1124) return false;
+    if(_phxLocalISO() > '2026-11-28') return false;
+    s.draft.push1124 = true; s.draft.combineOff = true; window.blabSaveState(s);
+    var r = window.draftPushTests(2);
+    var cal = window.blabCalGet();
+    var e5 = cal.sessions.filter(function(e){ return e && e.blabWeek === 5 && e.blabDay === 5 && e.status !== 'completed'; })[0];
+    var e6 = cal.sessions.filter(function(e){ return e && e.blabWeek === 5 && e.blabDay === 6 && e.status !== 'completed'; })[0];
+    if(e5 && e6 && e5.scheduledDate === '2026-11-28' && e6.scheduledDate === '2026-11-29'){
+      e5.scheduledDate = '2026-11-29'; e6.scheduledDate = '2026-11-28'; window.blabCalSave(cal);
+    }
+    if(typeof renderTodayScreen === 'function') try { renderTodayScreen(); } catch(_r){}
+    return !!(r && r.ok);
+  } catch(_e){ if(typeof _phxRecordWriteError === 'function') _phxRecordWriteError('draft.push1124', _e, {}); return false; }
+};
+
+// v4.9.460 — Jon only, once. The 15/15 ramp starts the calendar week holding Mon 7 Dec at 2 x 8.
+window._draftRamp1202 = function(){
+  try {
+    var uid = currentSession && currentSession.user && currentSession.user.id;
+    if(uid !== 'df7fc046-0dd6-4416-b0ce-44b55fa2fb8e') return false;
+    var s = window.blabGetState(); if(!s || s.programme !== 'draft' || !s.draft || s.draft.ramp1515 || s.draft.ramp1202) return false;
+    var cal = window.blabCalGet(), w = 0;
+    ((cal && cal.sessions) || []).forEach(function(e){ if(e && e.blabWeek && e.scheduledDate <= '2026-12-07' && e.blabWeek > w) w = e.blabWeek; });
+    if(!w) return false;
+    s.draft.ramp1202 = true; s.draft.ramp1515 = { from: w, start: 8 }; window.blabSaveState(s);
+    return true;
+  } catch(_e){ if(typeof _phxRecordWriteError === 'function') _phxRecordWriteError('draft.ramp1202', _e, {}); return false; }
+};
+
+// v4.9.461 — Jon only, once, today (6 Dec): a custom injury doing just that, for this calendar week. He
+// can extend it, end it, or make his own the same way: Programme > Adjust Plan > + Custom injury.
+window._draftGrip1206 = function(){
+  try {
+    var uid = currentSession && currentSession.user && currentSession.user.id;
+    if(uid !== 'df7fc046-0dd6-4416-b0ce-44b55fa2fb8e') return false;
+    var s = window.blabGetState(); if(!s || s.programme !== 'draft' || !s.draft || s.draft.grip1206) return false;
+    if(_phxLocalISO() > '2026-12-06') return false;
+    s.draft.grip1206 = true; window.blabSaveState(s);
+    var r = window.draftAddCustomInjury({ name: 'Pec / shoulder (wide grip)', blocks: ['grip_w'], weeks: 1 });
+    if(typeof renderTodayScreen === 'function') try { renderTodayScreen(); } catch(_r){}
+    return !!(r && r.ok);
+  } catch(_e){ if(typeof _phxRecordWriteError === 'function') _phxRecordWriteError('draft.grip1206', _e, {}); return false; }
+};
+
+// v4.9.462 — Jon only, once (13 Dec, flies Sat 19, new block from 3 Jan). His words: "carry session
+// tomorrow maybe with something small added for core ... the Tuesday upper max, Wednesday another wod/core,
+// Thursday lower max, Friday upper speed then fly Saturday ... maybe 3-5 optional lift days that can do
+// between Xmas and new year". He chose: Atlas, retests DROPPED, full gym over Christmas.
+// Every unfinished Draft session from Mon 14 Dec on is replaced by exactly that plan.
+window._draftWeek1214 = function(){
+  try {
+    var uid = currentSession && currentSession.user && currentSession.user.id;
+    if(uid !== 'df7fc046-0dd6-4416-b0ce-44b55fa2fb8e') return false;
+    var s = window.blabGetState(); if(!s || s.programme !== 'draft' || !s.draft || s.draft.week1214) return false;
+    if(_phxLocalISO() > '2026-12-14') return false;
+    var cal = window.blabCalGet(); if(!cal || !Array.isArray(cal.sessions)) return false;
+    var FROM = '2026-12-14', wk = 0;
+    cal.sessions.forEach(function(e){ if(e && e.blabWeek && e.scheduledDate >= FROM && e.scheduledDate <= '2026-12-20' && !wk) wk = e.blabWeek; });
+    if(!wk) wk = 8;
+    var used = {}; cal.sessions.forEach(function(e){ if(e && e.status === 'completed') used[e.blabWeek + ':' + e.blabDay] = true; });
+    var dropped = [];
+    cal.sessions = cal.sessions.filter(function(e){
+      var keep = !e || e.custom || e.status === 'completed' || !(e.scheduledDate >= FROM);
+      if(!keep) dropped.push(e.blabWeek + ':' + e.blabDay);
+      return keep;
+    });
+    var add = function(w, d, date, extra){ if(used[w + ':' + d]) return; cal.sessions.push(Object.assign({ blabWeek: w, blabDay: d, scheduledDate: date, status: 'pending' }, extra || {})); };
+    add(wk, 2, '2026-12-15'); add(wk, 4, '2026-12-17'); add(wk, 5, '2026-12-18');
+    var X = { optional: true, eyebrow: 'CHRISTMAS \u00b7 OPTIONAL' };
+    add(wk + 1, 2, '2026-12-26', X); add(wk + 2, 4, '2026-12-28', X); add(wk + 2, 5, '2026-12-29', X); add(wk + 2, 6, '2026-12-31', X);
+    cal.customs = (cal.customs || []).filter(function(c){ return !c || !c.draft || c.status === 'completed' || !(c.scheduledDate >= FROM); });
+    [['2026-12-14', 'WOD', 'titan-atlas', 'Atlas'], ['2026-12-14', 'CORE', 'core-mini', 'C1 \u2014 Core Mini (10 min)'],
+     ['2026-12-16', 'WOD', 'wod-ragnar', 'Ragnar'], ['2026-12-16', 'CORE', 'core-mini', 'C1 \u2014 Core Mini (10 min)']].forEach(function(c){
+      var id = 'jon1214-' + c[0] + '-' + c[2];
+      if(!cal.customs.some(function(x){ return x && x.id === id; })) cal.customs.push({ id: id, cat: c[1], libId: c[2], label: c[3], scheduledDate: c[0], status: 'pending' });
+    });
+    s.draft.week1214 = true; s.draft.noTests = true;
+    // the plan's own slots it does not use stay out of the "to schedule" queue (draftGetSessionData -> null)
+    s.draft.dropped = dropped.filter(function(k){ return !cal.sessions.some(function(e){ return e && !e.custom && (e.blabWeek + ':' + e.blabDay) === k; }); });
+    if(!Array.isArray(s.draft.changes)) s.draft.changes = [];
+    s.draft.changes.push({ date: _phxLocalISO(), text: 'Retests dropped; last week set (Atlas, Upper Max, Ragnar, Lower Max, Speed Upper); 4 optional Christmas lift days' });
+    window.blabSaveState(s);
+    window.blabCalSave(cal);
+    if(typeof window._blabCalRender === 'function') try { window._blabCalRender(); } catch(_c){}
+    if(typeof renderTodayScreen === 'function') try { renderTodayScreen(); } catch(_r){}
+    return true;
+  } catch(_e){ if(typeof _phxRecordWriteError === 'function') _phxRecordWriteError('draft.week1214', _e, {}); return false; }
+};
+
+// v4.9.469 — Jon only, once. Hybrid A Tue 22, B Thu 24, C Sun 27 Dec. The optional Sat 26 Upper Max is
+// replaced (Sunday's session takes its place); the optional 28 / 29 / 31 days stay.
+window._draftHybrid1222 = function(){
+  try {
+    var uid = currentSession && currentSession.user && currentSession.user.id;
+    if(uid !== 'df7fc046-0dd6-4416-b0ce-44b55fa2fb8e') return false;
+    var s = window.blabGetState(); if(!s || s.programme !== 'draft' || !s.draft || s.draft.hybrid1222) return false;
+    if(_phxLocalISO() > '2026-12-27') return false;
+    var cal = window.blabCalGet(); if(!cal || !Array.isArray(cal.sessions)) return false;
+    var wk = 0;
+    cal.sessions.forEach(function(e){ if(e && e.scheduledDate === '2026-12-26' && e.optional) wk = e.blabWeek; });
+    if(!wk) cal.sessions.forEach(function(e){ if(e && e.blabWeek && e.scheduledDate <= '2026-12-20' && e.blabWeek >= wk) wk = e.blabWeek + 1; });
+    if(!wk) return false;
+    cal.sessions = cal.sessions.filter(function(e){ return !(e && !e.custom && e.optional && e.scheduledDate === '2026-12-26' && e.status !== 'completed'); });
+    [[7, '2026-12-22'], [8, '2026-12-24'], [9, '2026-12-27']].forEach(function(x){
+      if(!cal.sessions.some(function(e){ return e && e.blabWeek === wk && e.blabDay === x[0]; }))
+        cal.sessions.push({ blabWeek: wk, blabDay: x[0], scheduledDate: x[1], status: 'pending', eyebrow: 'CHRISTMAS \u00b7 HYBRID' });
+    });
+    s.draft.hybrid1222 = true;
+    if(!Array.isArray(s.draft.changes)) s.draft.changes = [];
+    s.draft.changes.push({ date: _phxLocalISO(), text: 'Hybrid total body: A Tue 22, B Thu 24, C Sun 27 Dec' });
+    window.blabSaveState(s);
+    window.blabCalSave(cal);
+    if(typeof renderTodayScreen === 'function') try { renderTodayScreen(); } catch(_r){}
+    return true;
+  } catch(_e){ if(typeof _phxRecordWriteError === 'function') _phxRecordWriteError('draft.hybrid1222', _e, {}); return false; }
+};
+
+// v4.9.474 — Jon only, once. New hybrids D Tue 29, E Thu 31, F Sat 2 Jan replace the optional Christmas days
+// still pending from 28 Dec on (he chose "New hybrid sessions" and "Tue 29, Thu 31, Sat 2").
+window._draftHybrid1229 = function(){
+  try {
+    var uid = currentSession && currentSession.user && currentSession.user.id;
+    if(uid !== 'df7fc046-0dd6-4416-b0ce-44b55fa2fb8e') return false;
+    var s = window.blabGetState(); if(!s || s.programme !== 'draft' || !s.draft || s.draft.hybrid1229) return false;
+    if(_phxLocalISO() > '2027-01-02') return false;
+    var cal = window.blabCalGet(); if(!cal || !Array.isArray(cal.sessions)) return false;
+    var wk = 0;
+    cal.sessions.forEach(function(e){ if(e && e.blabWeek && e.scheduledDate <= '2026-12-27' && e.blabWeek > wk) wk = e.blabWeek; });
+    if(!wk) return false;
+    wk = wk + 1;
+    cal.sessions = cal.sessions.filter(function(e){ return !(e && !e.custom && e.optional && e.status !== 'completed' && e.scheduledDate >= '2026-12-28'); });
+    [[10, '2026-12-29'], [11, '2026-12-31'], [12, '2027-01-02']].forEach(function(x){
+      if(!cal.sessions.some(function(e){ return e && e.blabWeek === wk && e.blabDay === x[0]; }))
+        cal.sessions.push({ blabWeek: wk, blabDay: x[0], scheduledDate: x[1], status: 'pending', eyebrow: 'NEW YEAR \u00b7 HYBRID' });
+    });
+    s.draft.hybrid1229 = true;
+    if(!Array.isArray(s.draft.changes)) s.draft.changes = [];
+    s.draft.changes.push({ date: _phxLocalISO(), text: 'New hybrids: D Tue 29, E Thu 31, F Sat 2 Jan' });
+    window.blabSaveState(s);
+    window.blabCalSave(cal);
+    if(typeof renderTodayScreen === 'function') try { renderTodayScreen(); } catch(_r){}
+    return true;
+  } catch(_e){ if(typeof _phxRecordWriteError === 'function') _phxRecordWriteError('draft.hybrid1229', _e, {}); return false; }
+};
+
+// One-shot: the bike he skipped today (W4 D4, Thu 19 Nov) onto Speed Lower (W4 D6). Archive after 22 Nov.
+window._draftCarry1119 = function(){
+  try {
+    var s = window.blabGetState(); if(!s || s.programme !== 'draft' || s.draftCarry1119) return false;
+    if(_phxLocalISO() > '2026-11-22') return false;
+    s.draftCarry1119 = true; window.blabSaveState(s);
+    window.draftCarryAdd(4, 4, 'Assault Bike Sprint', 4, 6);
+    return true;
+  } catch(_e){ if(typeof _phxRecordWriteError === 'function') _phxRecordWriteError('draft.carry1119', _e, {}); return false; }
+};
+
+// v4.9.382 — ONE-OFF REPAIR, Jon 7 Nov: "It's marked wrong session as complete". The
+// relaunch reopened Speed Upper in place of Field Tests and he completed it. Undo exactly
+// that completion — the 7 Nov log entry for week 2 day 5, last_completed_day back to the
+// previous day, the calendar tick — and, if today's field results are saved, finish the
+// field-test session properly. Runs once; only on 7 Nov's data.
+window._draftRepairSat7 = function(){
+  try {
+    var s = window.blabGetState(); if(!s || s.programme !== 'draft') return false;
+    var flag = 'phx_fix_sat7_' + ((typeof currentSession !== 'undefined' && currentSession && currentSession.user && currentSession.user.id) || 'x');
+    if(localStorage.getItem(flag) === 'done') return false;
+    var changed = false;
+    var isSat7 = function(iso){ try { return _phxLocalISO(new Date(iso)) === '2026-11-07'; } catch(_e){ return false; } };
+    var log = Array.isArray(s.log) ? s.log : [];
+    var hit = -1;
+    for(var i = log.length - 1; i >= 0; i--){ if(log[i] && log[i].week === 2 && log[i].day === 5 && isSat7(log[i].date)){ hit = i; break; } }
+    if(hit >= 0 && s.week === 2 && s.last_completed_day === 5){
+      log.splice(hit, 1);
+      var prev = 0;
+      for(var j = log.length - 1; j >= 0; j--){ if(log[j] && log[j].week === 2){ prev = log[j].day; break; } }
+      s.last_completed_day = prev;
+      window.blabSaveState(s);
+      changed = true;
+      var cal = window.blabCalGet();
+      if(cal && Array.isArray(cal.sessions)){
+        cal.sessions.forEach(function(e){ if(e && e.blabWeek === 2 && e.blabDay === 5 && e.status === 'completed'){ e.status = 'pending'; delete e.completedDate; delete e.completedAt; } });
+        window.blabCalSave(cal);
+      }
+    }
+    var R = (window.blabGetState() || {}).records || {};
+    var anyField = _DRAFT_FIELD_NAMES.some(function(nm){ return R[nm + '_result'] && R[nm + '_result_date'] === '2026-11-07'; });
+    if(anyField && _phxLocalISO() === '2026-11-07' && !(typeof _blabCustomDoneToday === 'function' && _blabCustomDoneToday('draft-field-tests'))){
+      var n = window.draftFieldResultsToTests();
+      var note = _DRAFT_FIELD_NAMES.map(function(nm){ var v = R[nm + '_result']; return (v && R[nm + '_result_date'] === '2026-11-07') ? nm.replace(/ \(.*\)/, '') + ' ' + v : null; }).filter(Boolean).join(' \u00b7 ');
+      if(typeof _phxSaveScore === 'function') _phxSaveScore({ id:'draft-field-tests', name:'Field Tests', cat:'TEST', scoreType:'done' }, n, note);
+      changed = true;
+    }
+    localStorage.setItem(flag, 'done');
+    if(changed && typeof renderTodayScreen === 'function') try { renderTodayScreen(); } catch(_r){}
+    return changed;
+  } catch(_e){ if(typeof _phxRecordWriteError === 'function') _phxRecordWriteError('draft.repairSat7', _e, {}); return false; }
+};
+
+// v4.9.390 — ONE-OFF RESCHEDULE, Jon 9 Nov: "I didn't do Sunday or Monday sessions need
+// to move the bronco to Wednesday morning and miss that lower speed to just start week 2".
+//   Sun 8 Nov  Speed Lower (W2 D6)       -> skipped
+//   Mon 9 Nov  Bronco (W3 D1)            -> moved to Wed 11 Nov
+//   Wed 11 Nov Sprint / Power (W3 D3)    -> skipped (the Bronco takes Wednesday)
+// Only touches those three entries, only while still pending, only up to 11 Nov.
+// Progression is unaffected: the programme week is date-driven (draftCurrentWeek).
+window._draftReschedule1109 = function(){
+  try {
+    var s = window.blabGetState(); if(!s || s.programme !== 'draft') return false;
+    var today = _phxLocalISO(); if(today > '2026-11-11') return false;
+    var cal = window.blabCalGet(); if(!cal || !Array.isArray(cal.sessions)) return false;
+    var changed = false;
+    var find = function(w, d, iso){ return cal.sessions.filter(function(e){ return e && e.blabWeek === w && e.blabDay === d && e.scheduledDate === iso && e.status !== 'completed'; })[0]; };
+    var sun = find(2, 6, '2026-11-08'); if(sun && sun.status !== 'skipped'){ sun.status = 'skipped'; changed = true; }
+    var wed = find(3, 3, '2026-11-11'); if(wed && wed.status !== 'skipped'){ wed.status = 'skipped'; changed = true; }
+    var mon = find(3, 1, '2026-11-09'); if(mon){ mon.scheduledDate = '2026-11-11'; if(mon.status === 'skipped') mon.status = 'pending'; changed = true; }
+    if(changed){ window.blabCalSave(cal); if(typeof renderTodayScreen === 'function') try { renderTodayScreen(); } catch(_r){} }
+    return changed;
+  } catch(_e){ if(typeof _phxRecordWriteError === 'function') _phxRecordWriteError('draft.reschedule1109', _e, {}); return false; }
+};
+
+// v4.9.436 — ONE-SHOT, Jon 18 Nov (calf): weeks 4-6 of the Draft block run calf-safe (see _draftCalfOn).
+// Seeds the flag once; it lives in blab state (cloud-mirrored), so a reinstall keeps it. Never re-seeds
+// after it has run, so clearing s.draftCalf later turns calf mode off for good. Archive after 9 Dec.
+window._draftCalf1118 = function(){
+  try {
+    var s = window.blabGetState(); if(!s || s.programme !== 'draft' || s.draftCalfSeeded) return false;
+    var d = _phxLocalISO(); if(d < '2026-11-18' || d > '2026-12-09') return false;
+    s.draftCalf = { fromWeek: 4, toWeek: 6, set: d };
+    s.draftCalfSeeded = true;
+    window.blabSaveState(s);
+    if(typeof renderTodayScreen === 'function') try { renderTodayScreen(); } catch(_r){}
+    return true;
+  } catch(_e){ if(typeof _phxRecordWriteError === 'function') _phxRecordWriteError('draft.calf1118', _e, {}); return false; }
+};
+
+// v4.9.426 — ONE-OFF RESCHEDULE, Jon 15 Nov: "missed Sunday and Monday due to calf and resting -
+// want to push Monday to Wednesday and Wednesday to Friday this week".
+//   Sun 15 Nov  Speed Lower (W3 D6) + Hammerfall WOD   -> skipped
+//   Mon 16 Nov  Conditioning (W4 D1)                    -> Wed 18 Nov
+//   Wed 18 Nov  Sprint & Power (W4 D3)                  -> Fri 20 Nov
+// Only entries still pending on their original date; nothing after 20 Nov. Archive after 20 Nov.
+window._draftReschedule1115 = function(){
+  try {
+    var s = window.blabGetState(); if(!s || s.programme !== 'draft') return false;
+    if(_phxLocalISO() > '2026-11-20') return false;
+    var cal = window.blabCalGet(); if(!cal || !Array.isArray(cal.sessions)) return false;
+    var changed = false;
+    var find = function(w, d, iso){ return cal.sessions.filter(function(e){ return e && e.blabWeek === w && e.blabDay === d && e.scheduledDate === iso && e.status !== 'completed'; })[0]; };
+    var sun = find(3, 6, '2026-11-15'); if(sun && sun.status !== 'skipped'){ sun.status = 'skipped'; changed = true; }
+    (cal.customs || []).forEach(function(c){ if(c && c.scheduledDate === '2026-11-15' && c.libId === 'wod-hammerfall' && c.status !== 'completed' && c.status !== 'skipped'){ c.status = 'skipped'; changed = true; } });
+    // Wednesday first, so Monday's session never shares the day with it.
+    var wed = find(4, 3, '2026-11-18'); if(wed){ wed.scheduledDate = '2026-11-20'; if(wed.status === 'skipped') wed.status = 'pending'; changed = true; }
+    var mon = find(4, 1, '2026-11-16'); if(mon){ mon.scheduledDate = '2026-11-18'; if(mon.status === 'skipped') mon.status = 'pending'; changed = true; }
+    if(changed){ window.blabCalSave(cal); if(typeof renderTodayScreen === 'function') try { renderTodayScreen(); } catch(_r){} }
+    return changed;
+  } catch(_e){ if(typeof _phxRecordWriteError === 'function') _phxRecordWriteError('draft.reschedule1115', _e, {}); return false; }
+};
+
+// v4.9.400 — ONE-OFF REPAIR, Wed 11 Nov only. Jon 05:23: "I never completed today's session and
+// says completed". The Bronco (W3 D1, moved to today) is put back to pending and its completion
+// is taken out of the log. Root cause ??? — recorded in HANDOFF_TRAINING.md. If the stamp is
+// dated Tuesday and Tuesday (W3 D2) is not marked done, the stamp belonged to Tuesday's session
+// and is moved there. Archive after 11 Nov.
+window._draftRepairWed11 = function(){
+  try {
+    var s = window.blabGetState(); if(!s || s.programme !== 'draft') return false;
+    if(_phxLocalISO() !== '2026-11-11') return false;
+    // v4.9.401 — ONCE. v4.9.400 ran on every load today, so his REAL Bronco completion later
+    // this morning would have been reset too. The first load of this build clears the false
+    // stamp (05:28, timer test) and arms the flag; after that a completion stands.
+    if(s._repairWed11Done) return false;
+    var cal = window.blabCalGet(); if(!cal || !Array.isArray(cal.sessions)) return false;
+    var b = cal.sessions.filter(function(e){ return e && e.blabWeek === 3 && e.blabDay === 1 && e.scheduledDate === '2026-11-11' && e.status === 'completed'; })[0];
+    if(!b){ s._repairWed11Done = true; window.blabSaveState(s); return false; }
+    var when = b.completedDate || '';
+    b.status = 'pending'; delete b.completedDate;
+    if(when === '2026-11-10'){
+      var tue = cal.sessions.filter(function(e){ return e && e.blabWeek === 3 && e.blabDay === 2; })[0];
+      if(tue && tue.status !== 'completed'){ tue.status = 'completed'; tue.completedDate = '2026-11-10'; }
+    }
+    if(Array.isArray(s.log)) s.log = s.log.filter(function(r){ return !(r && r.week === 3 && r.day === 1 && r.date && _phxLocalISO(new Date(r.date)) === when); });
+    var d3 = (s.log || []).filter(function(r){ return r && r.week === 3; }).map(function(r){ return r.day; });
+    if(s.last_completed_day === 1) s.last_completed_day = d3.length ? Math.max.apply(null, d3) : 0;
+    s._repairWed11Done = true;
+    window.blabSaveState(s);
+    window.blabCalSave(cal);
+    if(typeof renderTodayScreen === 'function') try { renderTodayScreen(); } catch(_r){}
+    return true;
+  } catch(_e){ if(typeof _phxRecordWriteError === 'function') _phxRecordWriteError('draft.repairWed11', _e, {}); return false; }
+};
+
+// One-off (archive after 12 Nov): today's swap, as Jon asked it logged.
+window._draftSeedNote1112 = function(){
+  try {
+    var s = window.blabGetState(); if(!s || s.programme !== 'draft' || s._seedNote1112) return false;
+    if(_phxLocalISO() < '2026-11-12') return false;
+    var key = 'draft:Lower — Max Effort';
+    var have = (s.sessionNotes && s.sessionNotes[key]) || [];
+    if(!have.some(function(n){ return n.date === '2026-11-12'; }))
+      window._phxNoteSet(key, '2026-11-12', 'Forgot the ab wheel: did leg raises instead of ab wheel roll-outs in the leg curl superset.');
+    s = window.blabGetState(); s._seedNote1112 = true; window.blabSaveState(s);
+    return true;
+  } catch(_e){ return false; }
+};
+
+// v4.9.447 — ONE-OFF REPAIR, Jon 24 Nov 2026: "one of my chin ups was at 1200 odd kg ... change to
+// 12.5kg". Scope: HIS account, sets logged 24 Nov (Brisbane), weight of 500 kg or more (his heaviest
+// lift is a 160 kg deadlift, so nothing real is touched) → 12.5. Fixed in every place the number
+// went: set_logs, the session row's details + total volume, the local session logs, his Weighted
+// Pull-Up records, and next week's suggested pull-up load. Once per device; a failed cloud write is
+// recorded and retried next open. Archive after 8 Dec.
+window._phxRepairPull1124 = function(){
+  try {
+    if(!currentSession || !currentSession.user) return false;
+    var uid = currentSession.user.id;
+    if(uid !== 'df7fc046-0dd6-4416-b0ce-44b55fa2fb8e') return false;
+    var flag = 'phx_fixpull1124_' + uid;
+    if(localStorage.getItem(flag) === 'done') return false;
+    var DAY = '2026-11-24', GOOD = 12.5, BAD = 500;
+    var bad = function(v){ return parseFloat(v) >= BAD; };
+    var changed = false, maxBad = 0;
+    // 1. records (Weighted Pull-Up keys) and next week's load
+    var bs = window.blabGetState && window.blabGetState();
+    if(bs && bs.records){
+      var fixObj = function(o){
+        if(!o || typeof o !== 'object') return;
+        Object.keys(o).forEach(function(k){
+          var v = o[k];
+          if(v && typeof v === 'object'){ fixObj(v); return; }
+          if(/^(wt|kg|weight|weight_kg|load)$/i.test(k) && bad(v)){ maxBad = Math.max(maxBad, parseFloat(v)); o[k] = typeof v === 'string' ? String(GOOD) : GOOD; changed = true; }
+        });
+      };
+      Object.keys(bs.records).forEach(function(k){
+        if(!/^Weighted Pull-Up/.test(k)) return;
+        var v = bs.records[k];
+        if(v && typeof v === 'object') fixObj(v);
+        else if(/_(wt|maxwt|kg|load)$/.test(k) && bad(v)){ maxBad = Math.max(maxBad, parseFloat(v)); bs.records[k] = GOOD; changed = true; }
+      });
+      var D = bs.draft;
+      if(D && bad(D.pullLoad)){
+        var nl = (maxBad && Math.abs(D.pullLoad - (maxBad + 2.5)) < 0.01) ? GOOD + 2.5 : GOOD;
+        D.pullLoad = nl; changed = true;
+        (D.changes || []).forEach(function(c){
+          if(c && /Weighted pull-up next week/.test(c.text || '') && /\+\s*\d{3,}/.test(c.text)) c.text = 'Weighted pull-up next week: +' + nl + ' kg';
+        });
+      }
+      if(changed) window.blabSaveState(bs);
+    }
+    // 2. local session logs
+    try {
+      var L = JSON.parse(localStorage.getItem('phoenix_session_logs') || '[]'), lc = false;
+      L.forEach(function(e){
+        if(!e || !e.sets || !String(e.date || '').length) return;
+        var d = (typeof e.date === 'string' && e.date.length > 10) ? new Date(e.date) : null;
+        var local = d ? (d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0')) : e.date;
+        if(local !== DAY) return;
+        Object.keys(e.sets).forEach(function(k){ (e.sets[k] || []).forEach(function(x){ if(x && bad(x.kg)){ x.kg = String(GOOD); lc = true; } }); });
+      });
+      if(lc){ localStorage.setItem('phoenix_session_logs', JSON.stringify(L)); changed = true; }
+      var S = JSON.parse(localStorage.getItem('phoenix_session_logs_sets') || '[]'), sc = false;
+      S.forEach(function(e){ if(e && e.date === DAY && bad(e.kg)){ e.kg = String(GOOD); sc = true; } });
+      if(sc){ localStorage.setItem('phoenix_session_logs_sets', JSON.stringify(S)); changed = true; }
+    } catch(_l){ if(typeof _phxRecordWriteError === 'function') _phxRecordWriteError('repairPull1124_local', _l, {}); }
+    // 3. cloud: set_logs, then the session row
+    if(typeof sb === 'undefined' || !sb || !sb.from) return changed;
+    var FROM = '2026-11-23T14:00:00Z', TO = '2026-11-24T14:00:00Z';   // 24 Nov, Brisbane
+    var q1 = sb.from('set_logs').update({ weight_kg: GOOD }).eq('user_id', uid).gte('weight_kg', BAD)
+      .gte('logged_at', FROM).lt('logged_at', TO);
+    Promise.resolve(q1).then(function(res){
+      if(res && res.error){ if(typeof _phxRecordWriteError === 'function') _phxRecordWriteError('repairPull1124_setlogs', res.error, { weight_kg: GOOD }); return null; }
+      return sb.from('sessions').select('id,details').eq('user_id', uid).gte('completed_at', FROM).lt('completed_at', TO);
+    }).then(function(res){
+      if(!res) return;
+      if(res.error){ if(typeof _phxRecordWriteError === 'function') _phxRecordWriteError('repairPull1124_sessread', res.error, {}); return; }
+      var jobs = (res.data || []).map(function(row){
+        var det = row.details, hit = false;
+        if(!det || !det.sets) return null;
+        Object.keys(det.sets).forEach(function(k){ (det.sets[k] || []).forEach(function(x){ if(x && bad(x.kg)){ x.kg = String(GOOD); hit = true; } }); });
+        if(!hit) return null;
+        var m = computeSessionMetrics(det.sets), patch = { details: det, total_volume_kg: m.total_volume_kg };
+        return Promise.resolve(sb.from('sessions').update(patch).eq('id', row.id)).then(function(r2){
+          if(r2 && r2.error){ if(typeof _phxRecordWriteError === 'function') _phxRecordWriteError('repairPull1124_session', r2.error, patch); throw r2.error; }
+        });
+      }).filter(Boolean);
+      return Promise.all(jobs).then(function(){ localStorage.setItem(flag, 'done'); });
+    }).catch(function(e){
+      if(typeof _phxRecordWriteError === 'function') _phxRecordWriteError('repairPull1124_reject', e, {});
+    });
+    return changed;
+  } catch(e){
+    if(typeof _phxRecordWriteError === 'function') _phxRecordWriteError('repairPull1124', e, {});
+    return false;
+  }
+};
+(function(){
+  var tries = 0;
+  function tick(){
+    tries++;
+    try { if(currentSession && currentSession.user && window.blabGetState && window.blabGetState()){ window._phxRepairPull1124(); return; } } catch(_e){}
+    if(tries < 40) setTimeout(tick, 3000);
+  }
+  if(typeof setTimeout === 'function') setTimeout(tick, 4500);
+})();
+
+// v4.9.363 — ONE-OFF REPAIR, Jon 3 Nov 2026: "I just typed 1010 reps for 10 reps when
+// couldn't see the auto fill and now I pressed complete I can't edit". The prefilled 10
+// was black on black (fixed .362); his typed 10 appended to it. The block was a superset
+// (the only reps box with no text colour), logged 3 Nov. Scope is deliberately that
+// narrow: reps === 1010, logged on 2026-11-03, his rows only, set back to 10 — both the
+// local superset history (records[*_reps], records[*_setlog]) and set_logs. Runs once
+// per device; a failed cloud write is recorded and retried next open.
+window._phxRepair1010 = function(){
+  try {
+    if(!currentSession || !currentSession.user) return false;
+    var uid = currentSession.user.id;
+    var flag = 'phx_fix1010_' + uid;
+    if(localStorage.getItem(flag) === 'done') return false;
+    var bs = window.blabGetState && window.blabGetState();
+    var changed = false;
+    if(bs && bs.records){
+      Object.keys(bs.records).forEach(function(k){
+        var v = bs.records[k];
+        if(/_reps$/.test(k) && Number(v) === 1010){ bs.records[k] = 10; changed = true; }
+        if(/_setlog$/.test(k) && v && typeof v === 'object' && v.date === '2026-11-03' && Array.isArray(v.sets)){
+          v.sets.forEach(function(x){ if(x && Number(x.reps) === 1010){ x.reps = 10; changed = true; } });
+        }
+      });
+      if(changed) window.blabSaveState(bs);
+    }
+    if(typeof sb === 'undefined' || !sb || !sb.from) return changed;
+    var q = sb.from('set_logs').update({ reps: 10 }).eq('user_id', uid).eq('reps', 1010)
+      .gte('logged_at', '2026-11-02T14:00:00Z').lt('logged_at', '2026-11-03T14:00:00Z');   // 3 Nov, Brisbane
+    Promise.resolve(q).then(function(res){
+      if(res && res.error){
+        if(typeof _phxRecordWriteError === 'function') _phxRecordWriteError('repair1010_setlogs', res.error, { reps: 10 });
+        return;   // flag stays unset — retried on the next open
+      }
+      localStorage.setItem(flag, 'done');
+    }, function(e){
+      if(typeof _phxRecordWriteError === 'function') _phxRecordWriteError('repair1010_setlogs_reject', e, { reps: 10 });
+    });
+    return changed;
+  } catch(e){
+    if(typeof _phxRecordWriteError === 'function') _phxRecordWriteError('repair1010_local', e, {});
+    return false;
+  }
+};
+(function(){
+  var tries = 0;
+  function tick(){
+    tries++;
+    try { if(currentSession && currentSession.user && window.blabGetState && window.blabGetState()){ window._phxRepair1010(); return; } } catch(_e){}
+    if(tries < 40) setTimeout(tick, 3000);
+  }
+  if(typeof setTimeout === 'function') setTimeout(tick, 4000);
+})();
+
+
+// ═══ v4.9.477 — calf mode and push-testing-back (2026 Draft block features) ═══
+// True when an active injury stops running or jumping that week (the old calf flag).
+window._draftCalfOn = function(s, week){
+  var b = window._draftBlocks(s, week).blocks;
+  return !!(b.run || b.jump);
+};
+
+window._draftCalfSwap = function(o){
+  if(!o || !Array.isArray(o.exercises)) return o;
+  o.exercises = o.exercises.map(function(ex){
+    if(!ex || !ex.name) return ex;
+    if(_DRAFT_CALF_JUMP.test(ex.name)){
+      return { name:'KB Swing \u2014 Explosive', format:'standard_sets', sets:ex.sets || 3, reps:8, rest:90,
+               note:'CALF: replaces ' + ex.name + '. Feet flat, snap the hips, every rep fast. 90 s rest.' };
+    }
+    if(_DRAFT_CALF_PUSH.test(ex.name)){
+      // v4.9.438 — Jon 19 Nov: "hard to manage work load on the phone and bike - can I time the work on
+      // the bike then the phone does the rest but also need to add the cals ... each rep plus total to
+      // beat next time". The BIKE times the 10 s; he taps Done, the phone runs the 60 s rest and takes
+      // that sprint's calories; the total is the score, and last time's total + per-sprint are shown.
+      var _n = ex.sets || 5;
+      return { name:'Assault Bike Sprint', format:'standard_sets', sets:_n, reps:'10 s', rest:60, bodyweight:true,
+               note:'CALF: replaces the ' + ex.name.toLowerCase() + '. All out for 10 s, 60 s easy spin.',
+               guidedSpec: { id:'draft-calf-bike-sprint', name:'Assault Bike Sprints', cat:'WOD', tier:'DRAFT', hidden:true,
+                 renderer:'guided', scoreType:'reps', scoreLabel:'Total calories', format:_n + ' \u00d7 10 s \u00b7 REST 60 s',
+                 note:'Run it on the bike\u2019s own interval timer: 10 s all out, 60 s easy. Log each sprint\u2019s calories.',
+                 config:{ efforts:_n, work:'Bike sprint 10 s', restSec:60 }, movements:[{ name:'Assault bike sprint', detail:'10 s' }],
+                 guided:{ logOnly:true, rounds:_n, steps:[{ label:'Sprint', tap:true, secs:10, sub:'All out on the bike' }], restSec:60,
+                   entry:{ per:'round', label:'Calories this sprint', unit:'cal', endLabel:'Total calories' } } } };
+    }
+    return ex;
+  });
+  o.calf = true;
+  return o;
+};
+
+// The plan for pushing testing back `n` weeks, without changing anything (the sheet previews it).
+window.draftPushTestsPlan = function(n){
+  var s = window.blabGetState();
+  if(!s || s.programme !== 'draft') return { ok: false, problem: 'Only the Draft programme has a test week.' };
+  n = parseInt(n, 10);
+  if(!(n >= 1 && n <= 4)) return { ok: false, problem: 'Push it back 1 to 4 weeks.' };
+  var D = s.draft || {}, N0 = D.extend ? (parseInt(D.extend.weeks, 10) || 0) : 0, A = 5;
+  var cal = window.blabCalGet();
+  if(!cal || !Array.isArray(cal.sessions)) return { ok: false, problem: 'No calendar yet.' };
+  var lastTrain = A + N0;                                      // calendar week holding Retest A now
+  var isTest = function(e){ var c = window._draftContentWeek(e.blabWeek, e.blabDay, s); return (c.w === 5 && c.d === 5) || c.w === 6; };
+  var tests = cal.sessions.filter(function(e){ return e && e.blabWeek >= lastTrain && isTest(e); });
+  if(tests.some(function(e){ return e.status === 'completed'; })) return { ok: false, problem: 'Testing has already started — finish it or move single sessions instead.' };
+  var moving = tests.map(function(e){ return { w: e.blabWeek, d: e.blabDay, from: e.scheduledDate, to: _draftAddDays(e.scheduledDate, 7 * n), name: window.draftDayLabel(e.blabWeek, e.blabDay) }; })
+    .sort(function(a, b){ return a.from.localeCompare(b.from); });
+  return { ok: true, weeks: n, moving: moving, firstTest: moving.length ? moving[0].to : null };
+};
+
+window.draftPushTests = function(n){
+  var plan = window.draftPushTestsPlan(n); if(!plan.ok) return plan;
+  n = plan.weeks;
+  var s = window.blabGetState(), D = s.draft = s.draft || {};
+  var N0 = D.extend ? (parseInt(D.extend.weeks, 10) || 0) : 0, A = 5, lastTrain = A + N0;
+  var cal = window.blabCalGet();
+  var byWD = {}; cal.sessions.forEach(function(e){ if(e && e.blabWeek) byWD[e.blabWeek + ':' + e.blabDay] = e; });
+  var firstMoved = null;
+  // 1. everything after the current last training week moves out n weeks (renumbered + re-dated)
+  cal.sessions.forEach(function(e){
+    if(!e || e.custom || !(e.blabWeek > lastTrain)) return;
+    e.blabWeek += n; e.scheduledDate = _draftAddDays(e.scheduledDate, 7 * n);
+    if(!firstMoved || e.scheduledDate < firstMoved) firstMoved = e.scheduledDate;
+  });
+  // 2. the Retest A Saturday stays where it is and becomes a training Saturday (via the mapping);
+  //    n new weeks follow it, each day a week after the same day of the week before.
+  for(var k = 1; k <= n; k++){
+    for(var d = 1; d <= 6; d++){
+      var prev = byWD[(lastTrain) + ':' + d];
+      var date = prev ? _draftAddDays(prev.scheduledDate, 7 * k) : window.draftDateFor(D.startMonday, lastTrain + k, d);
+      cal.sessions.push({ blabWeek: lastTrain + k, blabDay: d, scheduledDate: date, status: 'pending', pushed: true });
+    }
+  }
+  // 3. the Draft add-ons (core / WOD / field) dated in the moved weeks go with them
+  var cut = plan.moving.length ? plan.moving[0].from : null;
+  if(cut && Array.isArray(cal.customs)) cal.customs.forEach(function(c){
+    if(c && c.draft && c.status !== 'completed' && c.scheduledDate > cut) c.scheduledDate = _draftAddDays(c.scheduledDate, 7 * n);
+  });
+  D.extend = { after: A, weeks: N0 + n };
+  if(!Array.isArray(D.changes)) D.changes = [];
+  D.changes.push({ date: _phxLocalISO(), text: 'Testing pushed back ' + n + ' week' + (n === 1 ? '' : 's') + ' — Week 5 repeats' });
+  window.blabCalSave(cal);
+  window.blabSaveState(s);
+  return { ok: true, weeks: n, moving: plan.moving };
+};

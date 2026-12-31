@@ -5638,25 +5638,6 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
   });
 
 
-  test('REPAIR1010: the 3 Nov 1010-rep typo is set back to 10, nothing else is touched', () => {
-    startDraft();
-    const KEY = Object.keys(app.localStorage._data || {}).find((k) => /^blab_v1_/.test(k));
-    const st = app.blabGetState();
-    st.records = st.records || {};
-    st.records['Incline DB Press_reps'] = 1010;
-    st.records['Chest-Supported DB Row_reps'] = 1010;          // not today-scoped: a lone 1010 is the typo
-    st.records['DB Lateral Raise_reps'] = 101;                 // control: a different number stays
-    st.records['Incline DB Press_setlog'] = { date: '2026-11-03', sets: [{ wt: 22.5, reps: 10 }, { wt: 22.5, reps: 1010 }] };
-    st.records['Old_setlog'] = { date: '2026-10-27', sets: [{ wt: 20, reps: 1010 }] };   // control: other day untouched
-    app.blabSaveState(st);
-    assert.equal(app.window._phxRepair1010(), true, 'it changed something');
-    const r = app.blabGetState().records;
-    assert.equal(r['Incline DB Press_reps'], 10);
-    assert.equal(r['Chest-Supported DB Row_reps'], 10);
-    assert.equal(r['DB Lateral Raise_reps'], 101);
-    assert.deepEqual(r['Incline DB Press_setlog'].sets.map((x) => x.reps), [10, 10]);
-    assert.equal(r['Old_setlog'].sets[0].reps, 1010, 'another day is not touched');
-  });
 
   test('INJURY custom: his own name, the movements he ticks and the exercises he picks — dropped or swapped, with the name shown', () => {
     startDraft();
@@ -5710,52 +5691,7 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
     assert.deepEqual(gu(1600, 160), [160], 'a deadlift typo');
   });
 
-  test('REPAIRPULL: the 24 Nov 1200-odd kg pull-up set goes back to 12.5 everywhere local, Jon only, nothing else touched', () => {
-    reset(); signIn('df7fc046-0dd6-4416-b0ce-44b55fa2fb8e');
-    app.draftStart({ bench: 125, squat: 150, deadlift: 160 }, '2026-10-26');
-    const st = app.blabGetState();
-    st.records = st.records || {};
-    st.records['Weighted Pull-Up_lastsets'] = { date: '2026-11-24', sets: [{ wt: 12.5, reps: 2 }, { wt: 1250, reps: 2 }] };
-    st.records['Weighted Pull-Up_wk'] = { '5': { wt: 1250, reps: 2 } };
-    st.records['Bench Press_wk'] = { '5': { wt: 110, reps: 1 } };          // control
-    st.draft.pullLoad = 1252.5; st.draft.changes = [{ date: '2026-11-24', text: 'Weighted pull-up next week: +1252.5 kg' }];
-    app.blabSaveState(st);
-    app.localStorage.setItem('phoenix_session_logs_sets', JSON.stringify([{ date: '2026-11-24', exerciseName: 'Weighted Pull-Up', kg: '1250' }, { date: '2026-11-23', kg: '900' }]));
-    const realSb = app.sb; app.sb = undefined;
-    try { assert.equal(app.window._phxRepairPull1124(), true); } finally { app.sb = realSb; }
-    const r = app.blabGetState().records;
-    assert.deepEqual(r['Weighted Pull-Up_lastsets'].sets.map((x) => x.wt), [12.5, 12.5]);
-    assert.equal(r['Weighted Pull-Up_wk']['5'].wt, 12.5);
-    assert.equal(r['Bench Press_wk']['5'].wt, 110, 'other lifts untouched');
-    assert.equal(app.blabGetState().draft.pullLoad, 15, 'he earned the +2.5: 12.5 + 2.5');
-    assert.equal(app.blabGetState().draft.changes[0].text, 'Weighted pull-up next week: +15 kg');
-    const S = JSON.parse(app.localStorage.getItem('phoenix_session_logs_sets'));
-    assert.deepEqual(S.map((x) => x.kg), ['12.5', '900'], 'only 24 Nov');
-    app.currentSession = { user: { id: 'someone' } };
-    assert.equal(app.window._phxRepairPull1124(), false, 'nobody else');
-  });
 
-  test('REPAIRPULL cloud: set_logs ≥500 kg on 24 Nov (Brisbane) → 12.5; the session row\'s sets + volume rewritten; flag only after both land', async () => {
-    reset(); signIn('df7fc046-0dd6-4416-b0ce-44b55fa2fb8e');
-    app.draftStart({ bench: 125, squat: 150, deadlift: 160 }, '2026-10-26');
-    const calls = [];
-    const chain = (table) => { const c = { table, ops: [] }; calls.push(c);
-      const api = new Proxy({}, { get: (_, k) => k === 'then'
-        ? (res, rej) => Promise.resolve(c.ops[0] && c.ops[0][0] === 'select'
-            ? { data: [{ id: 'S1', details: { sets: { 'ai-2': [{ kg: '12.5', reps: '2' }, { kg: '1250', reps: '2' }], 'ai-1': [{ kg: '100', reps: '1' }] } } }], error: null }
-            : { error: null }).then(res, rej)
-        : (...a) => { c.ops.push([k, ...a]); return api; } });
-      return api; };
-    const realSb = app.sb; app.sb = { from: chain };
-    try { app.window._phxRepairPull1124(); await new Promise((r) => setTimeout(r, 20)); } finally { app.sb = realSb; }
-    const up = calls.find((c) => c.table === 'set_logs');
-    assert.deepEqual(up.ops, [['update', { weight_kg: 12.5 }], ['eq', 'user_id', 'df7fc046-0dd6-4416-b0ce-44b55fa2fb8e'], ['gte', 'weight_kg', 500], ['gte', 'logged_at', '2026-11-23T14:00:00Z'], ['lt', 'logged_at', '2026-11-24T14:00:00Z']]);
-    const sw = calls.filter((c) => c.table === 'sessions' && c.ops[0][0] === 'update')[0];
-    assert.ok(sw, 'session row rewritten');
-    assert.deepEqual(sw.ops[0][1].details.sets['ai-2'].map((x) => x.kg), ['12.5', '12.5']);
-    assert.equal(sw.ops[0][1].total_volume_kg, 12.5 * 2 + 12.5 * 2 + 100, 'volume recomputed');
-    assert.equal(app.localStorage.getItem('phx_fixpull1124_df7fc046-0dd6-4416-b0ce-44b55fa2fb8e'), 'done');
-  });
 
 
   test('FINKG: kg is set on the card before Start; the runner shows it and saves it', () => {
@@ -5932,27 +5868,6 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
     assert.equal(app.window._blabUnfinishedToday(), null, 'field blocks never make Speed Upper "in progress"');
   });
 
-  test('SPLIT: the 7 Nov repair un-ticks Speed Upper and finishes Field Tests', () => {
-    startDraft();
-    const realToday = app._phxLocalISO;
-    try {
-      app._phxLocalISO = (d) => d ? realToday(d) : '2026-11-07';
-      const s = app.blabGetState();
-      s.week = 2; s.last_completed_day = 5;
-      s.log = (s.log || []).concat([{ week: 2, day: 4, date: '2026-11-05T19:00:00Z' }, { week: 2, day: 5, date: '2026-11-06T21:50:00Z' }]);
-      s.records = s.records || {};
-      s.records['40-yd Dash (sec)_result'] = 7.4; s.records['40-yd Dash (sec)_result_date'] = '2026-11-07';
-      app.blabSaveState(s);
-      const cal = app.blabCalGet(); const e = cal.sessions.find((x) => x.blabWeek === 2 && x.blabDay === 5); e.status = 'completed'; e.completedDate = '2026-11-07'; app.blabCalSave(cal);
-      assert.equal(app.window._draftRepairSat7(), true);
-      const s2 = app.blabGetState();
-      assert.equal(s2.last_completed_day, 4, 'back to Thursday');
-      assert.ok(!s2.log.some((l) => l.week === 2 && l.day === 5), 'the wrong completion is gone');
-      assert.equal(app.blabCalGet().sessions.find((x) => x.blabWeek === 2 && x.blabDay === 5).status, 'pending', 'Speed Upper un-ticked');
-      assert.ok(app._phxScoresAll().some((r) => r.wod_id === 'draft-field-tests'), 'Field Tests recorded as done');
-      assert.equal(app.window._draftRepairSat7(), false, 'runs once');
-    } finally { app._phxLocalISO = realToday; }
-  });
 
 
 
@@ -6005,19 +5920,6 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
     assert.equal(app.window._phxNotesGet(k).length, 1, 'clearing the box removes today\'s note');
     assert.ok(app.window._phxSessionNotesCard('Brand New Session').includes('data-phx-note-key'), 'a box even with no history');
   });
-  test('NOTES seed: today\'s ab wheel swap is logged once on Lower — Max Effort', () => {
-    startDraft();
-    const real = app._phxLocalISO;
-    app._phxLocalISO = (d) => d ? real(d) : '2026-11-12';
-    try {
-      assert.equal(app.window._draftSeedNote1112(), true);
-      const n = app.window._phxNotesGet('draft:Lower — Max Effort');
-      assert.equal(n.length, 1); assert.equal(n[0].date, '2026-11-12'); assert.ok(/leg raises instead of ab wheel/.test(n[0].text));
-      assert.equal(app.window._draftSeedNote1112(), false, 'once');
-      app.window._phxNoteSet('draft:Lower — Max Effort', '2026-11-12', 'edited by Jon');
-      assert.equal(app.window._phxNotesGet('draft:Lower — Max Effort')[0].text, 'edited by Jon', 'his edit stands');
-    } finally { app._phxLocalISO = real; }
-  });
   test('RUNRESUME: a saved timer resumes only same session-day, under 4 h; otherwise it is discarded', () => {
     startDraft();
     const T = app._phxLocalISO();
@@ -6060,17 +5962,6 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
     const h = app.window._phxNoteBoxHTML('Conditioning — Repeated Efforts');
     assert.ok(h.includes('data-phx-note-key="' + k.replace(/"/g, '&quot;') + '"'), h);
     assert.ok(h.includes('>Calf tight, stopped after bouts</textarea>'), 'prefilled with today\'s note');
-  });
-  test('CALF seed: one shot, inside its dates only, never re-seeds after being cleared', () => {
-    startDraft();
-    const f = app.window._draftCalf1118, orig = app._phxLocalISO;
-    try {
-      app._phxLocalISO = () => '2026-12-10'; assert.equal(f(), false, 'after the window: nothing');
-      app._phxLocalISO = () => '2026-11-18'; assert.equal(f(), true);
-      assert.deepEqual([app.window.blabGetState().draftCalf.fromWeek, app.window.blabGetState().draftCalf.toWeek], [4, 6]);
-      const st = app.window.blabGetState(); delete st.draftCalf; app.window.blabSaveState(st);
-      assert.equal(f(), false, 'cleared stays cleared'); assert.ok(!app.window.blabGetState().draftCalf);
-    } finally { app._phxLocalISO = orig; }
   });
   test('TOBEAT: last total + per-sprint split come back from the saved note', () => {
     const orig = app._phxHistoryFor;

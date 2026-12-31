@@ -820,3 +820,8 @@ Spec: Claude Doc "Jon — 2027 Training Year (Strength + Shred)" (claude.ai/arti
   HOLDING / CONDITIONING / LIBRARY / SWITCH added. Browser-proven: holding Tue (bench + Hammerfall card → overview),
   week-2 Monday (Tartarus on the conditioning screen with its monitor-time instructions).
 - NEXT (same request): remove the old plans' code — see OPEN_ITEMS "Old-plan code removal".
+- **v4.9.477 (31 Dec) — old-plan removal, part 1: the 2026 Draft leftovers → blab_archive.js.** 15 one-off seeds /
+  repairs (`_draftRepairSat7` … `_draftHybrid1229`, `_phxRepair1010`, `_phxRepairPull1124`, with their tick
+  runners), calf mode (`_draftCalfOn`, `_draftCalfSwap`), push-testing-back (`draftPushTestsPlan`, `draftPushTests`
+  and its Adjust Plan section). Carry now regenerates from `_yearSession`. 6 tests for archived code removed.
+  `MINE` blabCalGet count 39 → 28. Legacy `s.draftCalf` is still read by injury modes (old saved data only).

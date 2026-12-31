@@ -6184,6 +6184,7 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
   });
 
   // ── Training day comes from the calendar, not the queue ───────────────────
+  // v4.9.478 (Training): BLAB is archived — day labels are now the 2027 plan's (1 Conditioning, 2 Upper — Heavy, 3 Speed & Power). Only the expected strings changed.
   // This reported "Upper Body" on a day with nothing scheduled, because it read
   // blabGetState().last_completed_day + 1 — the next UNDONE session — instead of
   // what Training's calendar actually has on that date.
@@ -6211,14 +6212,14 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
     schedule(TODAY(), 2);
     const t = app.nutTrainingForDay(TODAY());
     assert.equal(t.dayNum, 2, 'BLAB day 2');
-    assert.equal(t.label, 'Lower Body', 'named from the calendar');
+    assert.equal(t.label, 'Upper — Heavy', 'named from the calendar');
     assert.equal(t.rest, false, 'not a rest day');
   });
 
   test('a session scheduled on Monday does not label Wednesday', () => {
     start();
     schedule('2026-08-17', 1, 'completed');          // Monday, done
-    assert.equal(app.nutTrainingForDay('2026-08-17').label, 'Upper Body', 'Monday is Upper Body');
+    assert.equal(app.nutTrainingForDay('2026-08-17').label, 'Conditioning', 'Monday is day 1 (Conditioning)');
     assert.equal(app.nutTrainingForDay('2026-08-19').rest, true, 'Wednesday is untouched by it');
   });
 
@@ -6254,8 +6255,8 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
   test('the day label comes from Training public API, not its internals', () => {
     start();
     schedule(TODAY(), 3);
-    assert.equal(app.blabDayLabel(3), 'Upper Body — Chins', 'the public accessor answers');
-    assert.equal(app.nutTrainingForDay(TODAY()).label, 'Upper Body — Chins', 'and that is what nutrition shows');
+    assert.equal(app.blabDayLabel(3), 'Speed & Power', 'the public accessor answers');
+    assert.equal(app.nutTrainingForDay(TODAY()).label, 'Speed & Power', 'and that is what nutrition shows');
     assert.equal(app.blabDayLabel(9), '', 'out-of-range returns empty rather than throwing');
   });
 
@@ -6271,7 +6272,7 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
     });
     const t = app.nutTrainingForDay(PAST);
     assert.equal(t.rest, false, 'still a training day after it is done');
-    assert.equal(t.label, 'Lower Body', 'and still named');
+    assert.equal(t.label, 'Upper — Heavy', 'and still named');
     const base = { kcal: 2600, protein_g: 180, carbs_g: 300, fat_g: 70 };
     assert.equal(app.nutAdjustForDay(base, PAST).carbs_g, 340, 'keeps the training-day carbs');
   });
@@ -6296,7 +6297,7 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
     schedule(TODAY(), 2, 'pending');
     const t = app.nutTrainingForDay(TODAY());
     assert.equal(t.rest, false, 'today has not happened yet');
-    assert.equal(t.label, 'Lower Body', 'named plainly, no caveat');
+    assert.equal(t.label, 'Upper — Heavy', 'named plainly, no caveat');
   });
 
   test('a second session on a day is disclosed rather than hidden by one label', () => {
@@ -6388,7 +6389,7 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
     });
     const plan = renderTab('week', 'plan');
     assert.ok(plan.indexOf(target) >= 0, `planner: shows the ${target} kcal target — it never had one before`);
-    assert.ok(plan.indexOf('Lower Body') >= 0, 'planner: names the scheduled session for that day');
+    assert.ok(plan.indexOf('Upper — Heavy') >= 0, 'planner: names the scheduled session for that day');
     app._nutWeekMode = 'overview';
     } finally { app._nutToday = _realToday; }
   });
@@ -6423,7 +6424,7 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
       schedule(days[2], 2, 'completed');
       const stamp = app._nutDayStamp(days[2]);
       assert.ok(stamp.indexOf('Wednesday') >= 0, 'names the weekday');
-      assert.ok(stamp.indexOf('Lower Body') >= 0, 'and what is trained that day');
+      assert.ok(stamp.indexOf('Upper — Heavy') >= 0, 'and what is trained that day');
       assert.equal(stamp.indexOf('today'), -1, 'a future day is not marked today');
     } finally { app._nutToday = _rt; }
   });

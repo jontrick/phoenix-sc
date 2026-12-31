@@ -357,7 +357,7 @@ node harness.mjs
 All tests must pass before pushing. If harness doesn't exist or is outdated, update it to cover the new functionality being built.
 
 Harness must cover at minimum:
-- All 48 BLAB week/day combinations generate without errors
+- Every session of the 2027 year builds and translates (tests/training.mjs YEAR BUILD — BLAB's 48-combo sweep was retired with BLAB, v4.9.478)
 - All sessions in PHX_LIB build without errors
 - Version string matches APP_VERSION
 - No dead format references in blabToPhoenixSession

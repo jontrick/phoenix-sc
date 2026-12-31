@@ -35,61 +35,19 @@ while ((m = re.exec(html)) !== null) {
 }
 if (inlineCount === 0) bad('no inline scripts found — extraction regex broke');
 
-// ── 2. Execute the session pipeline across all 48 combos ────────────────────
-console.log('\nExecution check — blabGetSessionData → blabToPhoenixSession × 48 combos:');
+// ── 2. Session pipeline (v4.9.478) ──────────────────────────────────────────
+// The 48-combo BLAB sweep lived here. BLAB's content is archived (blab_archive.js) and
+// Phoenix 2027 is the only programme; its whole year (355 sessions) is executed by
+// tests/training.mjs "YEAR BUILD", which calls the real builders rather than an extract.
+console.log('\nSession pipeline — BLAB content archived:');
 function extract(startMarker, endMarker) {
   const i = html.indexOf(startMarker);
   const j = html.indexOf(endMarker, i + startMarker.length);
   if (i < 0 || j < 0) throw new Error(`extract failed for ${startMarker}`);
   return html.slice(i, j);
 }
-// v4.9.325: run_the_rack joins the set. Adding a format here is a DELIBERATE act — the
-// guard exists so a typo'd format string cannot ship silently, and it caught this one.
-const KNOWN_FORMATS = new Set(['percentage_sets','superset','total_rep_goal','afap','max_reps_sets','interval','steady_state','tabata','standard_sets','run_the_rack']);
-try {
-  const srcGet = extract('window.blabGetSessionData = function(week, day){', '\nwindow.blabCompleteSession = function');
-  const srcMap = extract('window.blabToPhoenixSession = function(sess, week, day){', '\nwindow.blabRunWorkout = function');
-  // Two state fixtures: fresh (no records, chin unset) and populated (records + chin).
-  const fixtures = [
-    { label: 'fresh',     st: { maxes:{bench:100,squat:140,deadlift:180}, chin_max:0,  records:{} } },
-    { label: 'populated', st: { maxes:{bench:100,squat:140,deadlift:180}, chin_max:12, records:{
-        'squat_amrap_w0':6, 'bench_amrap_w5':4, 'Flat DB Press_max':22, 'Flat DB Press_maxwt':30,
-        'Barbell Complex_time':240, '100_pushups_time':300, 'tabata_rounds':10, '1.6km':420, 'steady_state':1500 } } }
-  ];
-  let errors = 0, combos = 0;
-  const seen = new Set();
-  for (const fx of fixtures) {
-    const sandbox = { window:{}, console };
-    sandbox.window.blabPct = (maxKg,pct)=>Math.round((maxKg*pct/100)/2.5)*2.5;
-    sandbox.window.blabGetState = ()=>fx.st;
-    vm.createContext(sandbox);
-    new vm.Script(srcGet + '\n' + srcMap).runInContext(sandbox);
-    for (let w=1; w<=12; w++) for (let d=1; d<=4; d++) {
-      combos++;
-      try {
-        const sess = sandbox.window.blabGetSessionData(w,d);
-        if (!sess || !Array.isArray(sess.exercises) || !sess.exercises.length) { errors++; console.log(`  \x1b[31m✗ [${fx.label}] W${w}D${d}: no session/exercises\x1b[0m`); continue; }
-        const phx = sandbox.window.blabToPhoenixSession(sess, w, d);
-        if (!phx || !Array.isArray(phx.exercises) || phx.exercises.length !== sess.exercises.length) { errors++; console.log(`  \x1b[31m✗ [${fx.label}] W${w}D${d}: mapper mismatch\x1b[0m`); continue; }
-        sess.exercises.forEach((e,ei)=>{
-          seen.add(e.format);
-          const pe = phx.exercises[ei];
-          if (!e.name) { errors++; console.log(`  \x1b[31m✗ [${fx.label}] W${w}D${d} ex${ei}: no name\x1b[0m`); }
-          if (!KNOWN_FORMATS.has(e.format)) { errors++; console.log(`  \x1b[31m✗ [${fx.label}] W${w}D${d} (${e.name}): unknown format ${e.format}\x1b[0m`); }
-          if (e.format==='percentage_sets' && !(Array.isArray(e.sets)&&e.sets.length)) { errors++; console.log(`  \x1b[31m✗ [${fx.label}] W${w}D${d} (${e.name}): empty %sets\x1b[0m`); }
-          if (e.format==='superset' && !(e.movements&&e.movements.length===2)) { errors++; console.log(`  \x1b[31m✗ [${fx.label}] W${w}D${d} (${e.name}): bad superset\x1b[0m`); }
-          if (e.format==='afap' && !(e.movements&&e.movements.length)) { errors++; console.log(`  \x1b[31m✗ [${fx.label}] W${w}D${d} (${e.name}): afap no movements\x1b[0m`); }
-          if (pe && pe.format && !pe._blabFmt) { errors++; console.log(`  \x1b[31m✗ [${fx.label}] W${w}D${d} (${e.name}): mapper dropped _blabFmt\x1b[0m`); }
-        });
-      } catch(err) { errors++; console.log(`  \x1b[31m✗ [${fx.label}] W${w}D${d}: THREW ${err.message}\x1b[0m`); }
-    }
-  }
-  if (errors===0) ok(`${combos} combos executed cleanly (2 fixtures × 48)`);
-  else bad(`${errors} execution errors across ${combos} combos`);
-  const want = ['afap','interval','max_reps_sets','percentage_sets','run_the_rack','standard_sets','steady_state','superset','tabata','total_rep_goal'];
-  const missing = want.filter(f=>!seen.has(f));
-  missing.length ? bad(`formats not exercised: ${missing.join(', ')}`) : ok(`all ${want.length} formats exercised: ${want.join(', ')}`);
-} catch(e) { bad(`pipeline execution setup failed: ${e.message}`); }
+html.includes("return null;   // v4.9.478 — the Built Like a Badass 12-week content is archived") ? ok('BLAB: blabGetSessionData builds nothing outside the 2027 plan') : bad('MISSING: BLAB: blabGetSessionData builds nothing outside the 2027 plan');
+!html.includes('var _TRN_BLAB_DESC') ? ok('BLAB: no BLAB programme descriptor left to fall back to') : bad('SHOULD BE GONE: BLAB programme descriptor');
 
 // ── 3. Feature assertions — v4.9.108 BLAB rebuild ───────────────────────────
 console.log('\nFeature check — v4.9.108 architecture + content:');
@@ -385,7 +343,7 @@ hasNotCode("removeItem('phx_last_write_error');_phxOpenDiagnostic();",
 }
 
 
-has("var APP_VERSION='4.9.477'", 'version is 4.9.477');
+has("var APP_VERSION='4.9.478'", 'version is 4.9.478');
 
 // ── TRAINING — the conditioning screen reopens after iOS kills the app (v4.9.407) ─
 // Browser-proven: open Mon/Wed conditioning → hidden+pagehide → relaunch → #draft-cond back;
@@ -451,12 +409,6 @@ hasCode("document.addEventListener('pointerdown', _phxKeepAwakeHere, true);", 'A
 }
 
 // ── Nordic Planks timed holds (v4.9.131) ─────────────────────────────────────
-has('hold_secs:20', 'NP: W1 hold_secs:20');
-has('hold_secs:25', 'NP: W2 hold_secs:25');
-has('hold_secs:30', 'NP: W3/W8 hold_secs:30');
-has('hold_secs:35', 'NP: W4/W9 hold_secs:35');
-has('hold_secs:40', 'NP: W11 hold_secs:40');
-has('hold_secs:45', 'NP: W12 hold_secs:45');
 has('if(ex.hold_secs){ phxEx._holdSecs = ex.hold_secs', 'NP: _holdSecs carried through blabToPhoenixSession');
 // v4.9.254: was pinned to `= function(secs)`. The label says the property is the
 // function EXISTING, so the parameter name is an implementation detail and renaming it —
@@ -974,7 +926,6 @@ has("requestWakeLock(); // persistent", 'P11-B3: persistent wake lock requested 
 has("function _phxReleaseWakeLockIfIdle", 'P11-B3: _phxReleaseWakeLockIfIdle still present');
 has("releaseWakeLock(); requestWakeLock();", 'P11-B3: re-acquires lock after idle release');
 // Bug 4: Week 2 superset reps — verified correct
-has("var a12 = (w === 1) ? 15 : 12", 'P11-B4: Week 2 superset reps = 12 (not 15)');
 
 // ── Priority 10 — Records Tab Enhancement ────────────────────────────────────
 has("var _phxRecTab = 'wod'", 'P10: _phxRecTab tab state variable');
@@ -1206,39 +1157,19 @@ has('function blabRenderTR', 'blabRenderTR kept');
 has('function blabRenderRun', 'blabRenderRun kept');
 
 // Day 2 main lift by block
-has("w <= 5 ? 'Free Back Squat' : w <= 10 ? 'Conventional Deadlift' : 'Squat or Deadlift (your choice)'", 'Day2 main lift by block (squat/deadlift/choice)');
 // Day 4 Lower Power — full 12-week spec
-has("name:'Lower Power'", 'Day4 is Lower Power');
-has("name:'Prowler Push'", 'Day4 Prowler Push finisher present');
-has("name:'Lower Power — Deload'", 'Day4 deload variant (Lower Power)');
 
 // Complex sets override
-has("({1:2,2:2,3:2,4:4,5:1,6:3,7:3,8:3,9:3,10:1,11:4,12:5})[w]", 'complexSets override array (spec)');
-has("var complexRest = (w <= 3) ? 90 : 60", 'complex rest 90s (W1-3) else 60s');
-has("({5:[8],6:[7,8,9],7:[8,9,10],8:[8,9,10],9:[10,9,8],10:[8],11:[10,9,8,7],12:[10,9,8,7,6]})[w]", 'complex per-set reps (W6 asc 7/8/9, W7-8 asc 8/9/10, W9/W11/W12 desc, deload 1×8)');
 
 // Day 1 content fixes
-has("Standing Rope 'J' Pulldowns", 'Day1 W8/W9 Rope J-Pulldowns');
-has("3-Way 'Shoulder Shocker'", 'Day1 W8/W9 Shoulder Shocker');
-has("name:'DB Floor Press (palms in)'", 'Day1 W11 DB Floor Press');
 
 // Day 3 content fixes + deload chin
-has("var dTgt = C > 0 ? Math.round(C * 0.5) : 0", 'deload chin = 50% OF max (not +50%)');
-has('function bwComplex(rounds)', 'Bodyweight Complex builder present');
-has("w === 4 ? bwComplex(3) : pushups100()", 'W4 finisher = Bodyweight Complex ×3');
-has('bbPushupsDescending(18)', 'W8 finisher = Barbell Push-ups 18→1');
-has('bbPushupsDescending(19)', 'W9 finisher = Barbell Push-ups 19→1');
-has('bbPushupsDescending(20)', 'W11 finisher = Barbell Push-ups 20→1');
-has("name:'Push-Up Max Test'", 'W12 Day3 Push-Up test (no descending)');
-has("name:'Chin-Up Max Test', format:'total_rep_goal', target:0, chin_test:true", 'W12 Day3 fresh chin max test');
 
 // Data fixes: new formats + timed + capture
 has("phxEx._blabFmt = 'steady_state'", 'mapper: steady_state format');
 has("phxEx._blabFmt = 'tabata'", 'mapper: tabata format');
 has("bs.records['steady_state']=t", 'steady_state saves its own record');
 has("bs.records['tabata_rounds']=r", 'tabata saves tabata_rounds');
-has("_timeRecordKey:'100_pushups_time'", '100 push-ups timed via afap (own key)');
-has("_timeRecordKey:'bw_complex_time'", 'Bodyweight Complex timed via afap (own key)');
 has('var k=st.ex._timeRecordKey', 'afap completion uses per-exercise time key');
 has("_bs.records['bench_test_reps']=_rp", 'W12 bench test saves bench_test_reps');
 has("_bs.records['bench_test_load']=_wt", 'W12 bench test saves bench_test_load');
@@ -2123,7 +2054,6 @@ hasNotCode('.then(function(){});',     'PEP: empty swallow-everything then() gon
 // disagreed with each other and with BLAB. These pin all three surfaces.
 console.log('\nDeload cadence — code vs coaching prompt:');
 has('function isDeload(w){return w===5||w===10||w===15;}', 'DELOAD: isDeload() pins weeks 5/10/15');
-has('var isDeload = (week === 5 || week === 10);',          'DELOAD: BLAB session builder pins weeks 5/10');
 has('var isDeload = blabWeek===5 || blabWeek===10;',        'DELOAD: smart-recommend pins weeks 5/10');
 // The age-banded rule is dead — it must not come back in any form.
 hasNotCode('Every 3rd week (45+)',      'DELOAD: age-banded scheduled rule removed');
@@ -2606,7 +2536,7 @@ has('window.blabTrainingStateOn = function',        'CONTRACT: question-shaped s
   // blabCalMarkCompleted, which had only ever stamped BLAB sessions.
   // v4.9.341: +2 — draftStart and draftReturnToBlab (Training) swap the calendar's
   // BLAB sessions for Draft's and back.
-  const MINE = 28;   // v4.9.477: -11, the 2026 one-off seeds and calf / push-tests archived; v4.9.476: +1 _year2027Start; v4.9.474: +1 _draftHybrid1229; v4.9.469: +1 _draftHybrid1222; v4.9.462: +1 _draftWeek1214; v4.9.460: +1 _draftRamp1202; v4.9.378: +1 draftReconcileCustoms; v4.9.382: +1 _draftRepairSat7; v4.9.390: +1 _draftReschedule1109; v4.9.439: +1 draftCarryTargets; v4.9.448: +3 draftPushTestsPlan / draftPushTests / _draftPush1124; v4.9.449: +1 _draftCalWeekNow; v4.9.450: +1 draftUpcomingExerciseNames (Training)
+  const MINE = 27;   // v4.9.478: -1, draftReturnToBlab archived; v4.9.477: -11, the 2026 one-off seeds and calf / push-tests archived; v4.9.476: +1 _year2027Start; v4.9.474: +1 _draftHybrid1229; v4.9.469: +1 _draftHybrid1222; v4.9.462: +1 _draftWeek1214; v4.9.460: +1 _draftRamp1202; v4.9.378: +1 draftReconcileCustoms; v4.9.382: +1 _draftRepairSat7; v4.9.390: +1 _draftReschedule1109; v4.9.439: +1 draftCarryTargets; v4.9.448: +3 draftPushTestsPlan / draftPushTests / _draftPush1124; v4.9.449: +1 _draftCalWeekNow; v4.9.450: +1 draftUpcomingExerciseNames (Training)
   if (n === MINE) ok('CONTRACT: blabCalGet has only its ' + MINE + ' Training call sites');
   else bad(`CONTRACT: blabCalGet is invoked ${n}× in code, expected ${MINE} (all Training's). ` +
            `If you added one, update the count. If a peer added one, that is my internal storage ` +
@@ -2698,7 +2628,6 @@ has("['afap','interval','steady_state','tabata','total_rep_goal']", 'PULLUP: the
 // cannot present itself as last week.
 has("reps: st.trTotal, secs: st.elapsed || 0", 'PULLUP: STRUCTURAL reps and time are stored together (behaviour: tests/training.mjs PULLUP:)');
 has("_bs.records[_trKey + '_prev'] = _trCur;", 'PULLUP: STRUCTURAL an earlier day rotates rather than being overwritten');
-has("function recTR(name)", 'PULLUP: the reader that surfaces last time on the block');
 
 // ── REPEATED-EFFORT SESSIONS TAKE A TYPED TIME (v4.9.339) ───────────────────
 // Jon: "its really hard to line up the clock on the rower and the timer in the session
@@ -2856,7 +2785,6 @@ hasCode('return _phxLocalISO(new Date(r.date)) === day;',
 // It was standard_sets with sets:1 and the drops written in a NOTE.
 hasNotCode("{name:'Run the Rack DB Curls', format:'standard_sets'",
   'RACK: the rack is no longer a single standard set with the drops in prose');
-hasCode("format:'run_the_rack'", 'RACK: STRUCTURAL it has its own format');
 
 // THE DOOR. Removing this dispatch leaves the rack falling through to generic set rows
 // with the whole runner unreachable — and NO functional test sees it: I removed it and
@@ -2931,8 +2859,7 @@ hasCode("var _BLAB_RENAMED = { 'Copenhagen Planks': 'Nordic Planks' };",
 // circuit". coreCircuit() hardcoded one PB slot for every variant.
 hasNotCode("prev_best:rec('Core Circuit_time'), _timeRecordKey:'Core Circuit_time'",
   'CIRCUIT: no single PB slot shared by every core circuit');
-hasCode('function _coreCircuitKey(sets, movs)',
-  'CIRCUIT: STRUCTURAL the key is derived from the circuit, rounds and reps included');
+// v4.9.478 — the _coreCircuitKey pin went with the BLAB content (archived in blab_archive.js).
 // Behaviour in tests/training.mjs under CIRCUIT:, proved by inversion 2026-09-08 (4 red,
 // including "both were Core Circuit_time"). Includes the positive control that the SAME
 // circuit still compares — "just keep for next weeks redo to check this one".

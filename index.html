@@ -2878,7 +2878,6 @@ m35 -166 c7 -27 16 -48 21 -48 4 0 8 -11 8 -25 0 -14 14 -44 30 -67 17 -22 30
   <button onclick="_phxDevForceSaveToSupabase()" class="btn-primary" style="width:100%;padding:14px;margin-bottom:8px;background:#2a6;color:#fff;">Force Save to Supabase (fixes Safari)</button>
   <button onclick="_phxDevForceReload()" class="btn-primary" style="width:100%;padding:14px;margin-bottom:12px;background:#c44;">Force Reload from Supabase</button>
   <button onclick="_phxDevForceRenderToday()" class="btn-secondary" style="width:100%;padding:12px;margin-bottom:8px;border-color:var(--gold);color:var(--gold);">Debug + Force Render Today Card</button>
-  <button onclick="window.blabOpenSetup()" style="width:100%;padding:14px;margin-bottom:12px;background:rgba(200,150,62,0.1);border:1px solid var(--gold);border-radius:var(--radius);font-family:var(--font-d);font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--gold);cursor:pointer;">⚡ Built Like A Badass Setup</button>
   <button onclick="window.draftOpenSetup()" style="width:100%;padding:14px;margin-bottom:12px;background:var(--gold);border:none;border-radius:var(--radius);font-family:var(--font-d);font-size:13px;font-weight:900;text-transform:uppercase;letter-spacing:1px;color:#000;cursor:pointer;">Road to Draft Day &mdash; Setup</button>
   <button onclick="_phxDevForceCheckin()" class="btn-secondary" style="width:100%;padding:12px;margin-bottom:8px;">Force Weekly Check-in (any day)</button>
   <button onclick="_phxDevBumpWeek()" class="btn-secondary" style="width:100%;padding:12px;margin-bottom:8px;">Bump Week Number (+1)</button>
@@ -3557,7 +3556,7 @@ var sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{
 });
 
 // ====== VERSION / CACHE BUST ======
-var APP_VERSION='4.9.477';
+var APP_VERSION='4.9.478';
 // v4.9.453 — Jon 1 Dec: "Need to fix the fact sonnet version retired". The model was hard-coded as
 // claude-sonnet-4-5 in 9 places (coach, core / WOD builders, peptide + nutrition helpers); it is now
 // one constant, so the next retirement is a one-line change. Calls go through the phoenix-coach
@@ -4086,148 +4085,7 @@ window.blabIsActive = function(){
   return !!(s && s.active);
 };
 
-// ── Setup (called from diagnostic or settings) ───────────────
-window.blabOpenSetup = function(){
-  var existing = window.blabGetState() || {};
-  var m = existing.maxes || {};
 
-  var overlay = document.createElement('div');
-  overlay.id = 'blab-setup-overlay';
-  overlay.style.cssText = 'position:fixed;inset:0;background:var(--bg);z-index:99999;overflow-y:auto;';
-
-  var wrap = document.createElement('div');
-  wrap.style.cssText = 'padding:24px 20px 60px;';
-
-  // Header
-  var header = document.createElement('div');
-  header.innerHTML = '<div style="font-family:var(--font-d);font-size:10px;letter-spacing:4px;text-transform:uppercase;color:var(--gold);margin-bottom:6px;">Programme Setup</div>' +
-    '<div style="font-family:var(--font-d);font-size:30px;font-weight:900;text-transform:uppercase;color:var(--text);line-height:1;margin-bottom:8px;">Built Like<br>A Badass</div>' +
-    '<div style="font-size:13px;color:var(--text2);line-height:1.6;margin-bottom:28px;">Enter your TRUE 1-rep maxes. Every working set is calculated from these.</div>';
-  wrap.appendChild(header);
-
-  // Back button
-  var back = document.createElement('button');
-  back.textContent = '← Back';
-  back.style.cssText = 'background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:10px 16px;font-family:var(--font-d);font-size:12px;color:var(--text2);cursor:pointer;margin-bottom:24px;display:block;';
-  back.onclick = function(){ document.getElementById('blab-setup-overlay').remove(); };
-  wrap.insertBefore(back, header);
-
-  // Input helper
-  function makeInput(id, label, hint, val){
-    var d = document.createElement('div');
-    d.style.marginBottom = '16px';
-    var l = document.createElement('div');
-    l.style.cssText = 'font-family:var(--font-d);font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--text3);margin-bottom:' + (hint?'4':'8') + 'px;';
-    l.textContent = label;
-    d.appendChild(l);
-    if(hint){ var h=document.createElement('div'); h.style.cssText='font-size:11px;color:var(--text3);margin-bottom:6px;'; h.textContent=hint; d.appendChild(h); }
-    var inp = document.createElement('input');
-    inp.id = id; inp.type = 'number'; inp.value = val || '';
-    inp.style.cssText = 'width:100%;padding:14px;background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);font-family:var(--font-d);font-size:26px;font-weight:700;box-sizing:border-box;outline:none;';
-    d.appendChild(inp);
-    return d;
-  }
-  wrap.appendChild(makeInput('blab-bench', 'Bench Press 1RM (kg)', null, m.bench || 130));
-  wrap.appendChild(makeInput('blab-squat', 'Back Squat 1RM (kg)', null, m.squat || 150));
-  wrap.appendChild(makeInput('blab-dead',  'Deadlift 1RM (kg)', null, m.deadlift || 170));
-  wrap.appendChild(makeInput('blab-chin',  'Chin-up Max Reps', 'Enter 0 — establish on Week 1 Day 3', existing.chin_max || 0));
-
-  // Variation selector helper
-  var sqVar = existing.squat_var || 'free';
-  var dlVar = existing.dl_var || 'conventional';
-
-  function makeVarGroup(label, opts, cur, onChange){
-    var d = document.createElement('div');
-    d.style.marginBottom = '20px';
-    var l = document.createElement('div');
-    l.style.cssText = 'font-family:var(--font-d);font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--text3);margin-bottom:8px;';
-    l.textContent = label;
-    d.appendChild(l);
-    var row = document.createElement('div');
-    row.style.cssText = 'display:flex;gap:8px;';
-    opts.forEach(function(opt){
-      var btn = document.createElement('button');
-      btn.textContent = opt.label;
-      btn.style.cssText = 'flex:1;padding:12px 6px;background:' + (cur===opt.val?'var(--gold)':'var(--bg2)') + ';border:1px solid var(--border);border-radius:var(--radius);font-family:var(--font-d);font-size:11px;font-weight:700;text-transform:uppercase;color:' + (cur===opt.val?'#000':'var(--text2)') + ';cursor:pointer;';
-      btn.onclick = function(){
-        onChange(opt.val);
-        row.querySelectorAll('button').forEach(function(b){ b.style.background='var(--bg2)'; b.style.color='var(--text2)'; });
-        btn.style.background='var(--gold)'; btn.style.color='#000';
-      };
-      row.appendChild(btn);
-    });
-    d.appendChild(row);
-    return d;
-  }
-
-  wrap.appendChild(makeVarGroup('Day 2 Squat Variation',
-    [{val:'free',label:'Free Squat'},{val:'box',label:'Box Squat'}],
-    sqVar, function(v){ sqVar = v; }
-  ));
-  wrap.appendChild(makeVarGroup('Day 4 Deadlift Variation',
-    [{val:'conventional',label:'Conventional'},{val:'trap',label:'Trap Bar'},{val:'sumo',label:'Sumo'}],
-    dlVar, function(v){ dlVar = v; }
-  ));
-
-  // Preview
-  var preview = document.createElement('div');
-  preview.id = 'blab-preview';
-  preview.style.cssText = 'background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;margin-bottom:24px;display:none;';
-  wrap.appendChild(preview);
-
-  function updatePreview(){
-    var b = parseFloat(document.getElementById('blab-bench').value)||0;
-    var s = parseFloat(document.getElementById('blab-squat').value)||0;
-    var d = parseFloat(document.getElementById('blab-dead').value)||0;
-    if(!b && !s && !d){ preview.style.display='none'; return; }
-    preview.style.display='block';
-    var html = '<div style="font-family:var(--font-d);font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--gold);margin-bottom:8px;">Week 1 Working Weights</div>';
-    if(b) html += '<div style="font-size:12px;color:var(--text2);margin-bottom:4px;">Bench: ' + blabPct(b,72.5) + ' / ' + blabPct(b,77.5) + ' / ' + blabPct(b,82.5) + 'kg</div>';
-    if(s) html += '<div style="font-size:12px;color:var(--text2);margin-bottom:4px;">Squat: ' + blabPct(s,72.5) + ' / ' + blabPct(s,77.5) + ' / ' + blabPct(s,82.5) + 'kg</div>';
-    if(d) html += '<div style="font-size:12px;color:var(--text2);">Deadlift: ' + blabPct(d,72.5) + ' / ' + blabPct(d,77.5) + ' / ' + blabPct(d,82.5) + 'kg</div>';
-    preview.innerHTML = html;
-  }
-
-  ['blab-bench','blab-squat','blab-dead','blab-chin'].forEach(function(id){
-    setTimeout(function(){
-      var el = document.getElementById(id);
-      if(el) el.addEventListener('input', updatePreview);
-    }, 100);
-  });
-  setTimeout(updatePreview, 200);
-
-  // Confirm button
-  var confirm = document.createElement('button');
-  confirm.textContent = 'Start BLAB — Week 1 →';
-  confirm.style.cssText = 'width:100%;padding:20px;background:var(--gold);border:none;border-radius:var(--radius);font-family:var(--font-d);font-size:15px;font-weight:900;text-transform:uppercase;letter-spacing:2px;color:#000;cursor:pointer;';
-  confirm.onclick = function(){
-    var b = parseFloat(document.getElementById('blab-bench').value);
-    var s = parseFloat(document.getElementById('blab-squat').value);
-    var d = parseFloat(document.getElementById('blab-dead').value);
-    var c = parseInt(document.getElementById('blab-chin').value) || 0;
-    if(!b || !s || !d){ alert('Please enter all three 1-rep maxes.'); return; }
-    var state = {
-      active: true, week: 1,
-      last_completed_day: 0, last_completed_date: null,
-      chin_max: c, chin_established: c > 0,
-      squat_var: sqVar, dl_var: dlVar,
-      maxes: {bench:b, squat:s, deadlift:d},
-      records: {}, log: []
-    };
-    window.blabSaveState(state);
-    document.getElementById('blab-setup-overlay').remove();
-    if(typeof renderTodayScreen === 'function') renderTodayScreen();
-    if(typeof navTo === 'function') navTo('today');
-    alert('BLAB is live. Week 1 Day 1 is ready on your Today screen.');
-  };
-  wrap.appendChild(confirm);
-
-  overlay.appendChild(wrap);
-  document.body.appendChild(overlay);
-};
-
-// ── Diagnostic shortcut ──────────────────────────────────────
-window._phxDevBlabSetup = function(){ window.blabOpenSetup(); };
 
 // ── Developer shortcuts (accessible via 5-tap diagnostic) ────────────────────
 window._phxDevForceSaveToSupabase = async function(){
@@ -7358,595 +7216,8 @@ window.blabGetSessionData = function(week, day){
   // v4.9.341 — Road to Draft Day runs through this pipeline. Its sessions come from
   // draftGetSessionData; everything downstream (translator, renderers, loggers) is shared.
   if(s.programme === 'draft' && typeof window.draftGetSessionData === 'function') return window.draftGetSessionData(week, day, s);
-  var B = s.maxes.bench, S = s.maxes.squat, D = s.maxes.deadlift;
-  var C = s.chin_max || 0;
-  var p = window.blabPct;
-  function rec(k){ return (s.records && s.records[k]) || 0; }
-  // v4.9.179: the per-set history for a max-reps exercise, as [{reps,wt},...] for the
-  // most recently COMPLETED session. While today's session is being logged, _lastsets
-  // is today's partial record, so fall back a generation — otherwise the numbers he is
-  // trying to beat would be replaced by the ones he just did.
-  // v4.9.325 — last completed rack. Same dated-blob-with-rotation rule as recSets: while
-  // today's rack is on file it is NOT "last time", so re-entering the block mid-session
-  // cannot present his own partial as the benchmark he is chasing. That exact bug cost
-  // the superset history in .254 and the pull-up pair in .272.
-  function recRack(name){
-    if(!s.records) return null;
-    var today = (typeof _phxLocalISO === 'function') ? _phxLocalISO() : '';
-    var last = s.records[name+'_rack'];
-    var prev = s.records[name+'_rack_prev'];
-    var pick = (last && typeof last === 'object' && last.date === today) ? prev : last;
-    return (pick && typeof pick === 'object' && pick.total > 0) ? pick : null;
-  }
-  function recSets(name){
-    if(!s.records) return null;
-    var today = (typeof _phxLocalISO === 'function') ? _phxLocalISO() : '';
-    var last = s.records[name+'_lastsets'];
-    var prev = s.records[name+'_prevsets'];
-    var pick = (last && typeof last === 'object' && last.date === today) ? prev : last;
-    return (pick && Array.isArray(pick.sets) && pick.sets.length) ? pick.sets : null;
-  }
-  // v4.9.272 — last session's REPS AND TIME as one pair, for total_rep_goal blocks.
-  // Same date rule as recSets: while today's attempt is on file it is not "last time",
-  // so re-entering the block mid-session cannot present his own partial as history.
-  function recTR(name){
-    if(!s.records) return null;
-    var today = (typeof _phxLocalISO === 'function') ? _phxLocalISO() : '';
-    var cur = s.records[name+'_trlog'];
-    var prv = s.records[name+'_trlog_prev'];
-    var pick = (cur && typeof cur === 'object' && cur.date === today) ? prv : cur;
-    return (pick && pick.reps) ? {reps: pick.reps, secs: pick.secs || 0, sets: pick.sets || []} : null;
-  }
+  return null;   // v4.9.478 — the Built Like a Badass 12-week content is archived (blab_archive.js); the 2027 plan is the only programme
 
-  // ── Main-lift % schemes — faithful to the "Built Like A Badass" PDF ──────────
-  var benchSchemes = {
-    1:[[72.5,8,false],[77.5,6,false],[82.5,4,true]],
-    2:[[75,7,false],[80,5,false],[85,3,true]],
-    3:[[77.5,6,false],[82.5,4,false],[90,2,true]],
-    4:[[80,5,false],[85,3,false],[95,1,true]],
-    5:[[50,5,false],[60,5,false]],
-    6:[[72.5,8,false],[77.5,6,false],[82.5,4,true]],
-    7:[[75,7,false],[80,5,false],[85,3,true]],
-    8:[[77.5,6,false],[82.5,4,false],[90,2,true]],
-    9:[[80,5,false],[85,3,false],[95,1,true]],
-    10:[[50,5,false],[60,5,false]],
-    11:[[80,4,false],[87.5,2,false],[92.5,1,false],[97.5,1,false],[102,1,true]]
-  };
-  var lowerSchemes = {
-    1:[[72.5,8,false],[77.5,6,false],[82.5,4,false]],
-    2:[[75,7,false],[80,5,false],[85,3,false]],
-    3:[[77.5,6,false],[82.5,4,false],[90,2,false]],
-    4:[[80,5,false],[85,3,false],[95,1,false]],
-    5:[[50,5,false],[60,5,false]],
-    6:[[72.5,8,false],[77.5,6,false],[82.5,4,true]],
-    7:[[75,7,false],[80,5,false],[85,3,true]],
-    8:[[77.5,6,false],[82.5,4,false],[90,2,true]],
-    9:[[80,5,false],[85,3,false],[95,1,true]],
-    10:[[50,5,false],[60,5,false]],
-    11:[[80,4,false],[87.5,2,false],[92.5,1,false],[97.5,1,false],[102,1,true]]
-  };
-  function mkSets(scheme, maxKg){
-    if(!scheme) return [];
-    return scheme.map(function(x){ return {pct:x[0], kg:p(maxKg,x[0]), reps:x[1], amrap:x[2]}; });
-  }
-  function chinTarget(pct){ return C > 0 ? C + Math.round(C * pct / 100) : 0; }
-
-  var isDeload = (week === 5 || week === 10);
-  var w = week, d = day;
-
-  // ── Shared builders ──────────────────────────────────────────────────────────
-  function SS(name, sets, rest, an, ar, bn, br){
-    return {name:name, format:'superset', sets:sets, rest:rest, movements:[{name:an,reps:ar},{name:bn,reps:br}]};
-  }
-  // v4.9.321 — Jon: "core circuit is also changed for this week but giving the result of
-  // the previous totally different circuit - not much point - just keep for next weeks
-  // redo to check this one".
-  //
-  // ONE PB SLOT FOR EVERY CIRCUIT. 'Core Circuit_time' was hardcoded here, but the
-  // movements change by block: W1-2 is Toe Touches / Bicycle / Side Plank, W3-4 is
-  // Sprinter Sit-ups / V-ups / Toe Touches / Hip-ups. A time carried across those is not
-  // a comparison, and he is right that it is worse than nothing — it reads as a target
-  // he failed to beat when it was never the same work.
-  //
-  // Same shape as the Banded Deadlift / Rack Pull bug fixed in .320: a key that does not
-  // identify the thing it is keyed to.
-  //
-  // THE SIGNATURE INCLUDES REPS, NOT JUST MOVEMENT NAMES. W3 and W4 run the same four
-  // movements with Toe Touches at 15 and 20 — a time across those is not a benchmark
-  // either, so they are deliberately different keys.
-  //
-  // THE OLD 'Core Circuit_time' IS NOT READ AS A FALLBACK. It is an unknown mixture of
-  // every circuit he has ever done, so it cannot honestly be attributed to any one of
-  // them. It is left in records rather than deleted — it is his data, and deleting it
-  // would be a worse call than ignoring it.
-  function _coreCircuitKey(sets, movs){
-    return 'Core Circuit [' + sets + 'x' +
-      movs.map(function(m){ return m.name + ':' + m.reps; }).join('+') + ']_time';
-  }
-  function coreCircuit(sets, movs){
-    var _k = _coreCircuitKey(sets, movs);
-    return {name:'Core Circuit', format:'afap', sets:sets, rest:60, has_load:false, suggested_load:0,
-      prev_best:rec(_k), _timeRecordKey:_k, movements:movs,
-      note:'Move through continuously — the clock keeps running. Rest 60s between rounds.'};
-  }
-  function pushups100(){
-    return {name:'100 Push-ups', format:'afap', sets:1, rest:0, has_load:false, suggested_load:0,
-      movements:[{name:'Push-ups',reps:100}], prev_best:rec('100_pushups_time'), _timeRecordKey:'100_pushups_time',
-      note:'As fast as possible. Break into sub-sets as needed — the clock never stops. Beat your best time.'};
-  }
-  function bwComplex(rounds){
-    return {name:'Bodyweight Complex', format:'afap', sets:rounds, rest:60, has_load:false, suggested_load:0,
-      movements:[{name:'Mountain Climbers',reps:30},{name:'Push-ups',reps:20},{name:'Groiners',reps:10},{name:'Burpees',reps:5}],
-      prev_best:rec('bw_complex_time'), _timeRecordKey:'bw_complex_time',
-      note:'Move through all four continuously. Rest 60s between rounds. Total time is your score.'};
-  }
-  function bbPushupsDescending(top){
-    return {name:'Barbell Push-ups — Descending '+top+' to 1', format:'standard_sets', sets:1, reps:'From '+top+' to 1',
-      note:top+' reps, then '+(top-1)+', '+(top-2)+' … down to 1. Minimal rest between sets. Record your total time.'};
-  }
-
-  // ── Complex config (v4.9.108 spec override) ──────────────────────────────────
-  // W1-3: 2 sets / 90s · W4: 4 sets / 60s · W5: 1×8 empty bar · W6-8: 3 sets / 60s
-  // W6: 3 asc (7/8/9) · W7-8: 3 asc (8/9/10) / 60s
-  // W9: 3 desc (10/9/8) / 60s · W10: 1×8 empty bar · W11: 4 desc (10/9/8/7) · W12: 5 desc (10/9/8/7/6)
-  var complexName = w <= 5 ? 'Barbell Complex' : w <= 8 ? 'DB Complex' : 'BeZercher Complex';
-  var complexMovs = w <= 5
-    ? [{name:'Deadlifts',reps:10},{name:'Bent Rows',reps:10},{name:'Hang Cleans',reps:10},{name:'Push Press',reps:10},{name:'Back Squats',reps:10}]
-    : w <= 8
-    ? [{name:'DB Front Squats',reps:10},{name:'DB Swings',reps:10},{name:'Unilateral Curl to Press',reps:10},{name:'DB Squat Jumps',reps:10}]
-    : [{name:'Zercher Squats',reps:10},{name:'Zercher Reverse Lunges',reps:10},{name:'Curl to Press',reps:10},{name:'RDLs',reps:10},{name:'Bent Rows',reps:10}];
-  var complexSets = ({1:2,2:2,3:2,4:4,5:1,6:3,7:3,8:3,9:3,10:1,11:4,12:5})[w] || 2;
-  var complexRest = (w <= 3) ? 90 : 60;
-  var complexReps = ({5:[8],6:[7,8,9],7:[8,9,10],8:[8,9,10],9:[10,9,8],10:[8],11:[10,9,8,7],12:[10,9,8,7,6]})[w] || null;
-  function mkComplex(){
-    var sload = isDeload ? 0 : Math.round((p(B,40))/5)*5;
-    return {name:complexName, format:'afap', sets:complexSets, rest:complexRest, movements:complexMovs,
-      reps_per_set:complexReps, has_load:true, suggested_load:sload, prev_best:rec(complexName+'_time'),
-      _timeRecordKey:complexName+'_time',
-      note: isDeload
-        ? 'Deload — empty bar only. 1 set × 8 reps each movement. Move continuously.'
-        : 'Move continuously through all movements — no rest within a set. Adjust load with the +/- chips. Your combined set time is your score to beat.'};
-  }
-
-  // ── DAY 1: UPPER BODY (BENCH) ─────────────────────────────────────────────────
-  if(d === 1){
-    var exs = [];
-    if(w === 12){
-      exs.push({name:'Bench Press Max Rep Test', format:'max_reps_sets', sets:1, reps:'Max reps', bench_test:true,
-        load_choices:[84,102], prev_best:rec('bench_test_reps'), prev_best_wt:rec('bench_test_load'),
-        note:'Choose 84kg or 102kg. One all-out set — warm up fully first. Log the load, then the reps.'});
-      exs.push({name:'BW Inverted Row (feet elevated)', format:'standard_sets', sets:2, reps:'Max reps', note:'Stop when your chest no longer touches the bar.'});
-      exs.push({name:'Barbell Overhead Shrugs', format:'standard_sets', sets:3, reps:15});
-      exs.push({name:'Rest-Pause Incline DB Curls (palms up)', format:'standard_sets', sets:3, reps:'Max — 20s rest', note:'3 mini-sets to failure, 20 sec rest between. 1 round.'});
-      exs.push(mkComplex());
-      return {name:'Upper Body — Bench Test', week:w, day:d, exercises:exs};
-    }
-
-    var bSets = mkSets(benchSchemes[w], B);
-    exs.push({name:'Bench Press', format:'percentage_sets', sets:bSets, blab_lift:'bench'});
-
-    if(isDeload){
-      if(w === 5){
-        exs.push({name:'Flat DB Press', format:'standard_sets', sets:2, reps:15, note:'Deload — light. Same weight both sets.'});
-        exs.push({name:'Seated Cable Rows', format:'standard_sets', sets:2, reps:15});
-        exs.push({name:'DB Shrugs', format:'standard_sets', sets:2, reps:10});
-      } else {
-        exs.push(SS('Push-Ups / Seated Cable Rows (neutral grip)', 2, 90, 'Push-Ups', '20 reps', 'Seated Cable Neutral Grip Rows', '20 reps'));
-        exs.push({name:"Bicep '21s' (version 2.0)", format:'standard_sets', sets:1, reps:'21 (7+7+7)', note:'7 bottom-half + 7 top-half + 7 full-range reps. No rest.'});
-      }
-      exs.push(mkComplex());
-      return {name:'Upper Body', week:w, day:d, exercises:exs};
-    }
-
-    // DB / horizontal-press slot
-    if(w <= 2) exs.push({name:'Flat DB Press', format:'max_reps_sets', sets:2, reps:'Max reps', prev_best:rec('Flat DB Press_max'), prev_best_wt:rec('Flat DB Press_maxwt'), prev_sets:recSets('Flat DB Press'), note:'Choose a weight you can get 20-25 reps on set 1. Same weight both sets.'});
-    else if(w <= 4) exs.push({name:'Incline DB Press', format:'max_reps_sets', sets:2, reps:'Max reps', prev_best:rec('Incline DB Press_max'), prev_best_wt:rec('Incline DB Press_maxwt'), prev_sets:recSets('Incline DB Press'), note:'Choose a weight you can get 20-25 reps on set 1. Same weight both sets.'});
-    else if(w === 6 || w === 7) exs.push({name:'Offset Med Ball Push-ups', format:'max_reps_sets', sets:2, reps:'Max reps', prev_best:rec('Offset Med Ball Push-ups_max'), prev_best_wt:rec('Offset Med Ball Push-ups_maxwt'), prev_sets:recSets('Offset Med Ball Push-ups'), note:'One hand on a med ball, alternate each rep.'});
-    else if(w === 8) exs.push({name:'Alternate DB Bench (flat)', format:'standard_sets', sets:2, reps:'10 each arm', note:'Flat bench — one DB stays locked out while the other presses.'});
-    else if(w === 9) exs.push({name:'Alternate DB Bench (flat)', format:'standard_sets', sets:2, reps:'12 each arm', note:'Same weight as Week 8.'});
-    else if(w === 11) exs.push({name:'DB Floor Press (palms in)', format:'max_reps_sets', sets:2, reps:'Max reps', prev_best:rec('DB Floor Press (palms in)_max'), prev_best_wt:rec('DB Floor Press (palms in)_maxwt'), prev_sets:recSets('DB Floor Press (palms in)'), note:'Palms facing in. Choose a weight for ~20-25 reps on set 1.'});
-
-    // Accessories
-    if(w <= 2){
-      var a12 = (w === 1) ? 15 : 12;
-      exs.push(SS('Seated Cable Rows / Cable Tricep Pushdowns', 4, 90, 'Seated Cable Rows (overhand grip)', a12+' reps', 'Cable Tricep Pushdowns (straight bar)', a12+' reps'));
-      exs.push(SS('DB Shrugs / DB Lateral Raises', 3, 90, 'DB Shrugs (2-sec holds)', a12+' reps', 'DB Lateral Raises', a12+' reps'));
-    } else if(w <= 4){
-      var a34 = (w === 3) ? 10 : 8;
-      exs.push(SS('1-Arm DB Rows / Tricep Rope Pushdowns', 4, 90, 'Bent-over 1-Arm DB Rows', a34+' each arm', 'Tricep Rope Pushdowns', a34+' reps'));
-      var sh34 = (w === 3) ? 10 : 8, fl34 = (w === 3) ? 12 : 10;
-      exs.push(SS('BB Shrugs / Incline Rear Delt Flyes', 3, 90, 'BB Shrugs (2-sec holds)', sh34+' reps', 'Incline Rear Delt Flyes (pinkies up)', fl34+' reps'));
-    } else if(w === 6 || w === 7){
-      var a67 = (w === 6) ? 12 : 10;
-      exs.push(SS('Cable Rows (Double-D) / Lying DB Tricep Extensions', 3, 90, 'Seated Cable Rows (Double-D handle)', a67+' reps', 'Lying DB Tricep Extensions', a67+' reps'));
-      exs.push(SS('Cable Face Pull / Zottman Curls', 3, 90, 'Cable Face Pull (2-sec hold)', a67+' reps', 'Zottman Curls', a67+' reps'));
-    } else if(w === 8){
-      exs.push({name:"Standing Rope 'J' Pulldowns", format:'standard_sets', sets:4, reps:12});
-      exs.push({name:"3-Way 'Shoulder Shocker'", format:'standard_sets', sets:2, reps:'10 each way', note:'Front raise / lateral raise / rear flye — 10 reps each, no rest between the three.'});
-      exs.push({name:'Timed DB Shrugs', format:'standard_sets', sets:2, reps:'30s'});
-      exs.push({name:'Alternating Hammer Curls', format:'standard_sets', sets:2, reps:'10 each arm'});
-    } else if(w === 9){
-      exs.push({name:"Standing Rope 'J' Pulldowns", format:'standard_sets', sets:4, reps:10});
-      exs.push({name:"3-Way 'Shoulder Shocker'", format:'standard_sets', sets:2, reps:'10 each way', note:'Front raise / lateral raise / rear flye — 10 reps each, no rest between the three.'});
-      exs.push({name:'Timed DB Shrugs', format:'standard_sets', sets:3, reps:'30s'});
-      exs.push({name:'Alternating Hammer Curls', format:'standard_sets', sets:3, reps:'8 each arm'});
-    } else if(w === 11){
-      exs.push({name:'BW Inverted Row (feet elevated)', format:'standard_sets', sets:2, reps:'Max reps', note:'Stop when your chest no longer touches the bar.'});
-      exs.push({name:'Barbell Overhead Shrugs', format:'standard_sets', sets:3, reps:15});
-      exs.push({name:'Rest-Pause Incline DB Curls (palms up)', format:'standard_sets', sets:3, reps:'Max — 20s rest', note:'3 mini-sets to failure, 20 sec rest between. 1 round.'});
-    }
-    exs.push(mkComplex());
-    return {name:'Upper Body', week:w, day:d, exercises:exs};
-  }
-
-  // ── DAY 2: LOWER BODY (main lift by block) ────────────────────────────────────
-  if(d === 2){
-    // W1-4 (+W5 deload): Free Back Squat · W6-9 (+W10 deload): Conventional Deadlift · W11-12: athlete choice
-    var liftName = w <= 5 ? 'Free Back Squat' : w <= 10 ? 'Conventional Deadlift' : 'Squat or Deadlift (your choice)';
-    var liftBasis = w <= 5 ? S : w <= 10 ? D : S;
-    var liftKey = w <= 5 ? 'squat' : w <= 10 ? 'deadlift' : 'squat';
-    var liftNote = isDeload ? 'Deload — 50/60% only. Smooth, powerful reps. Save the legs.'
-      : w <= 4 ? 'No max effort — power work follows on Day 4. Save the legs.'
-      : w <= 9 ? 'Reset each rep. Brace hard before every pull. No touch-and-go.'
-      : 'Weeks 11-12: your choice — squat or deadlift. Peak intent on every rep.';
-    var mSets = w < 12 ? mkSets(lowerSchemes[w], liftBasis) : [];
-    var exs2 = [];
-
-    // ex1 — explosive / jump
-    if(isDeload){
-      exs2.push(w === 5
-        ? {name:'DB Squat Jumps', format:'standard_sets', sets:2, reps:6, note:'Hold 5kg DBs. Explosive jump, soft landing.'}
-        : {name:'Kneeling Jumps', format:'standard_sets', sets:2, reps:6, note:'BW only. Drop to knees, explode up.'});
-    } else if(w <= 2){
-      exs2.push({name:'DB Squat Jumps', format:'standard_sets', sets:4, reps:6, note:'Hold '+(w === 2 ? '7kg' : '5kg')+' DBs. Explosive jump, soft landing.'});
-    } else if(w <= 4){
-      exs2.push({name:'Bulgarian Split Squat Jumps', format:'standard_sets', sets:(w === 3 ? 4 : 5), reps:'5 each leg'+(w === 4 ? ' holding 2.5kg DBs' : ''), note:'Control the landing.'});
-    } else if(w === 6){
-      exs2.push({name:'Kneeling Jumps', format:'standard_sets', sets:4, reps:5, note:'Drop to knees, explode up. CNS primer before the main lift.'});
-    } else if(w === 7){
-      exs2.push({name:'Kneeling Jumps', format:'standard_sets', sets:5, reps:5, note:'Drop to knees, explode up.'});
-    } else if(w === 8){
-      exs2.push({name:'Split Squat Jumps (BW)', format:'standard_sets', sets:3, reps:'20s', note:'Bodyweight. Continuous switching jumps for the full time.'});
-    } else if(w === 9){
-      exs2.push({name:'Split Squat Jumps (BW)', format:'standard_sets', sets:3, reps:'30s', note:'Bodyweight. Continuous switching jumps for the full time.'});
-    } else if(w === 11){
-      exs2.push({name:'DB Squat Jumps', format:'standard_sets', sets:3, reps:5, note:'Hold 5kg DBs. Explosive.'});
-    } else if(w === 12){
-      exs2.push({name:'DB Squat Jumps', format:'standard_sets', sets:5, reps:5, note:'Hold 5kg DBs. Explosive.'});
-    }
-
-    // ex2 — main lift (W12 is a lower test/accessory day: no barbell main lift)
-    if(w !== 12){
-      exs2.push({name:liftName, format:'percentage_sets', sets:mSets, blab_lift:liftKey, note:liftNote});
-    } else {
-      exs2.push({name:'Low Box Heel Touches', format:'standard_sets', sets:3, reps:'12 each leg'});
-    }
-
-    // ex3+ — posterior chain accessory (+ 4th movement on build weeks)
-    if(isDeload){
-      exs2.push(w === 5
-        ? SS('45° Back Raises / Seated MB Twists', 2, 90, '45° Back Raises (BW only)', '10 reps', 'Seated MB Twists', '10 each side')
-        : SS('Stability Ball Hamstring Curls / Stability Ball Plank', 2, 90, 'Stability Ball Hamstring Curls (hips up)', '10 reps', 'Stability Ball Plank (ball under arms, feet on bench)', '30s'));
-    } else if(w <= 2){
-      exs2.push(SS('45° Back Raises / Seated MB Twists', 3, 90, '45° Back Raises (hold plate over chest)', '15 reps', 'Seated MB Twists (feet off floor)', '20 each side'));
-      exs2.push({name:'Alternating Forward Lunge (DBs)', format:'standard_sets', sets:2, reps:'45s continuous', note:'Keep moving for the full time.'});
-    } else if(w <= 4){
-      exs2.push(SS('Stability Ball Hamstring Curls / Spread Eagle Sit-ups', 3, 90, 'Stability Ball Hamstring Curls (hips up)', '15 reps', 'Weighted Spread Eagle Sit-ups', '15 reps'));
-      exs2.push({name:'Alternating Forward Lunge (DBs)', format:'standard_sets', sets:2, reps:(w === 3 ? '45s' : '60s')+' continuous', note:'Keep moving for the full time.'});
-    } else if(w === 6){
-      exs2.push(SS('Supine Hip Thrust / Stability Ball Plank', 3, 90, 'Supine Hip Thrust (shoulders + feet elevated)', '12 reps', 'Stability Ball Plank (ball under arms, feet on bench)', '30s'));
-      exs2.push({name:'DB Reverse Lunge (front foot elevated)', format:'standard_sets', sets:2, reps:'10 each leg'});
-    } else if(w === 7){
-      exs2.push(SS('Supine Hip Thrust / Stability Ball Plank', 3, 90, 'Supine Hip Thrust (shoulders + feet elevated)', '15 reps', 'Stability Ball Plank (ball under arms, feet on bench)', '45s'));
-      exs2.push({name:'DB Reverse Lunge (front foot elevated)', format:'standard_sets', sets:2, reps:'12 each leg'});
-    } else if(w === 8){
-      exs2.push(SS('DB RDL / Plank Shoulder Touches', 3, 90, 'DB RDL', '12 reps', 'Plank Shoulder Touches', '12 each shoulder'));
-      exs2.push({name:"Single Leg 'Speed Skater' Squats", format:'standard_sets', sets:2, reps:'8 each leg'});
-    } else if(w === 9){
-      exs2.push(SS('DB RDL / Plank Shoulder Touches', 3, 90, 'DB RDL', '10 reps', 'Plank Shoulder Touches', '12 each shoulder'));
-      exs2.push({name:"Single Leg 'Speed Skater' Squats", format:'standard_sets', sets:2, reps:'10 each leg'});
-    } else if(w === 11){
-      exs2.push(SS('Single Leg Hip Thrust / DB Side Bends', 3, 90, 'Single Leg Supine Hip Thrust (foot elevated)', '10 each leg', 'DB Side Bends', '15 each side'));
-      exs2.push({name:'Low Box Heel Touches', format:'standard_sets', sets:2, reps:'12 each leg'});
-    } else if(w === 12){
-      exs2.push(SS('Single Leg Hip Thrust / DB Side Bends', 3, 90, 'Single Leg Supine Hip Thrust (foot elevated)', '12 each leg', 'DB Side Bends', '15 each side'));
-    }
-
-    // last — conditioning / cardio
-    if(isDeload){
-      exs2.push({name:'Steady State Cardio', format:'steady_state', prev_best:rec('steady_state'), note:'20-30 min walk, bike or elliptical at 60-70% max HR.'});
-    } else if(w <= 5){
-      exs2.push({name:'1.6km Run', format:'interval', prev_best:rec('1.6km'), note:'Record your time. Beat your previous best.'});
-    } else if(w >= 6 && w <= 9){
-      var tr2 = ({6:'8-10',7:'10-12',8:'12-14',9:'14-16'})[w];
-      exs2.push({name:'Tabata Jump Rope', format:'tabata', target_rounds:tr2, prev_best:rec('tabata_rounds'), note:'20s all-out / 10s rest × '+tr2+' rounds. Push hard.'});
-    } else if(w === 12){
-      exs2.push({name:'Tabata Jump Rope', format:'tabata', target_rounds:'Max', prev_best:rec('tabata_rounds'), note:'20s all-out / 10s rest — as many rounds as you can handle.'});
-    }
-    // W11 has no conditioning finisher (peak week).
-    return {name:'Lower Body — '+liftName, week:w, day:d, exercises:exs2};
-  }
-
-  // ── DAY 3: UPPER BODY (CHINS) ─────────────────────────────────────────────────
-  if(d === 3){
-    var exs3 = [];
-
-    // Chin-ups (deload = 50% OF max; build = max + pct%; W12 = fresh max test)
-    if(w === 12){
-      exs3.push({name:'Chin-Up Max Test', format:'total_rep_goal', target:0, chin_test:true, prev_tr:recTR('Chin-Up Max Test'), note:'Fresh max retest — 1 all-out set. This updates your chin-up max and every future target.'});
-    } else if(isDeload){
-      var dTgt = C > 0 ? Math.round(C * 0.5) : 0;
-      exs3.push({name:'Chin-ups', format:'total_rep_goal', target:dTgt, chin_test:(C === 0), prev_tr:recTR('Chin-ups'),
-        note:C === 0 ? 'Establish your max first — 1 all-out set.' : 'Deload — '+dTgt+' total reps (50% of your '+C+'-rep max). Break into easy sets.'});
-    } else {
-      var cPct = ({1:50,2:50,3:60,4:70,6:60,7:60,8:70,9:70,11:80})[w] || 50;
-      var bTgt = chinTarget(cPct);
-      exs3.push({name:'Chin-ups', format:'total_rep_goal', target:bTgt, chin_test:(C === 0), prev_tr:recTR('Chin-ups'),
-        note:C === 0 ? 'Establish your max today — 1 all-out set. The app calculates all future targets from this.' : 'Target: '+bTgt+' total reps (max '+C+' + '+cPct+'%). Break into sets, rest as needed.'});
-    }
-
-    if(isDeload){
-      if(w === 5){
-        exs3.push({name:'Standing DB Military Press', format:'standard_sets', sets:2, reps:15});
-        exs3.push({name:'Incline DB Rear Delt Flyes (pinkies up)', format:'standard_sets', sets:2, reps:10});
-        exs3.push({name:'Empty Barbell Curls', format:'total_rep_goal', target:100, note:'100 total reps, empty bar — no added weight. Break into sets as needed.'});
-        exs3.push(coreCircuit(1, [{name:'Toe Touches',reps:20},{name:'Bicycle',reps:'20 total'},{name:'Side Plank',reps:'30s each side'}]));
-      } else {
-        exs3.push(SS('Front Lat Pulldowns / Seated DB Lateral Raises', 2, 90, 'Front Lat Pulldowns (wide grip)', '10 reps', 'Seated DB Lateral Raises', '10 reps'));
-        exs3.push({name:'Blackburns', format:'standard_sets', sets:1, reps:'4 positions × 15s each', note:'Prone on a bench. Hold 15s in each of 4 arm positions.'});
-        exs3.push({name:'Cable Curls', format:'standard_sets', sets:2, reps:12});
-        exs3.push(coreCircuit(2, [{name:'V-ups',reps:15},{name:'Hip-ups',reps:15},{name:'Alt Toe Touches',reps:'15 each side'}]));
-      }
-      return {name:'Upper Body — Chins', week:w, day:d, exercises:exs3};
-    }
-
-    if(w <= 2){
-      exs3.push(SS('Front Lat Pulldowns / Standing DB Military Press', 2, 90, 'Front Lat Pulldowns (wide overhand)', 'Max reps (20-25 set 1, 10-20 set 2)', 'Standing DB Military Press', 'Max reps (15-20 set 1, 10-15 set 2)'));
-      exs3.push(SS('Rolling Tricep Extensions / Hammer Curls', (w === 1 ? 4 : 5), 90, 'Rolling Tricep Extensions', '8 reps', 'Hammer Curls (both arms)', '8 reps'));
-      exs3.push(coreCircuit(2, [{name:'Toe Touches',reps:20},{name:'Bicycle',reps:'30 total'},{name:'Side Plank',reps:'30s each side'}]));
-      exs3.push(pushups100());
-    } else if(w <= 4){
-      exs3.push(SS('Front Lat Pulldowns (neutral) / DB Military Press (neutral)', 2, 90, 'Front Lat Pulldowns (neutral grip)', 'Max reps', 'Standing DB Military Press (neutral grip)', 'Max reps'));
-      exs3.push({name:'1-Arm Cable Rear Delt Flyes', format:'standard_sets', sets:4, reps:'10 each arm'});
-      // v4.9.325 — Jon: "there needs to be additional boxes that are added as complete
-      // one set with a tick and move to next - with a button at the bottom to say run the
-      // rack completed - with total lifted weight (kg x reps) for all the sets as the
-      // benchmark to go up against - but also showing the individual breakdown for next
-      // week to reference".
-      //
-      // It was standard_sets with sets:1 and the drops described in a NOTE — the app had
-      // nowhere to put four different weights, so it asked for one set and left the rack
-      // itself untracked. A run-the-rack has a variable number of drops decided as he
-      // goes, which is a different shape to every other format here.
-      exs3.push({name:'Run the Rack DB Curls', format:'run_the_rack',
-        prev_rack:recRack('Run the Rack DB Curls'),
-        note:'Start heavy, strip the weight, keep going. No rest between drops. e.g. 20kg\u00d78 \u2192 15kg\u00d78 \u2192 10kg\u00d78 \u2192 7.5kg\u00d78.'});
-      exs3.push(coreCircuit(2, [{name:'Sprinter Sit-ups',reps:20},{name:'V-ups',reps:15},{name:'Toe Touches',reps:(w === 3 ? 15 : 20)},{name:'Hip-ups',reps:15}]));
-      exs3.push(w === 4 ? bwComplex(3) : pushups100());
-    } else if(w === 6){
-      exs3.push({name:'Rest-Pause 3-Sec Eccentric Lat Pulldowns', format:'standard_sets', sets:1, reps:'Extended set', note:'Wide overhand. 3-sec eccentric. Rest-pause — go until you can no longer control the descent.'});
-      exs3.push({name:'Standing DB Modified Arnold Press', format:'standard_sets', sets:3, reps:10});
-      exs3.push({name:'Blackburns', format:'standard_sets', sets:2, reps:'4 positions × 15s each', note:'Prone on a bench. Hold 15s in each of 4 arm positions, both sets.'});
-      exs3.push({name:'Cable Curls', format:'standard_sets', sets:3, reps:15});
-      exs3.push(coreCircuit(2, [{name:'V-ups',reps:20},{name:'Hip-ups',reps:20},{name:'Alt Toe Touches',reps:'15 each side'}]));
-      exs3.push(bwComplex(4));
-    } else if(w === 7){
-      exs3.push({name:'Rest-Pause 3-Sec Eccentric Lat Pulldowns', format:'standard_sets', sets:1, reps:'Extended set', note:'Wide overhand. 3-sec eccentric. Rest-pause — go until you can no longer control the descent.'});
-      exs3.push({name:'Standing DB Modified Arnold Press', format:'standard_sets', sets:3, reps:8});
-      exs3.push({name:'Blackburns', format:'standard_sets', sets:2, reps:'4 positions × 20s each', note:'Prone on a bench. Hold 20s in each of 4 arm positions, both sets.'});
-      exs3.push({name:'Cable Curls', format:'standard_sets', sets:3, reps:12});
-      exs3.push(coreCircuit(2, [{name:'V-ups',reps:20},{name:'Hip-ups',reps:20},{name:'Alt Toe Touches',reps:'15 each side'}]));
-      exs3.push(bwComplex(5));
-    } else if(w === 8){
-      exs3.push({name:'Drop-Set Front Lat Pulldowns (wide overhand)', format:'standard_sets', sets:2, reps:'8, drop, 6, drop, 6', note:'2 sets: 8 reps, drop 20kg → 6, drop 10kg → 6. Wide overhand.'});
-      exs3.push(SS('Modified Arnold Press / Incline DB Cleans', 3, 90, 'Seated DB Modified Arnold Press', '8 reps', 'Incline DB Cleans', '10 reps'));
-      exs3.push({name:'Barbell Curls', format:'standard_sets', sets:4, reps:8});
-      exs3.push(coreCircuit(2, [{name:'Spread Eagle Sit-ups (med ball)',reps:15},{name:'Seated Twists (med ball)',reps:'20 each side'},{name:'Toe Touches',reps:20}]));
-      exs3.push(bbPushupsDescending(18));
-    } else if(w === 9){
-      exs3.push({name:'Drop-Set Front Lat Pulldowns (wide overhand)', format:'standard_sets', sets:2, reps:'8, drop, 6, drop, 6', note:'2 sets: 8 reps, drop 20kg → 6, drop 10kg → 6. Wide overhand.'});
-      exs3.push(SS('Modified Arnold Press / Incline DB Cleans', 3, 90, 'Seated DB Modified Arnold Press', '8 reps', 'Incline DB Cleans', '10 reps'));
-      exs3.push({name:'Barbell Curls', format:'standard_sets', sets:5, reps:6});
-      exs3.push(coreCircuit(2, [{name:'Spread Eagle Sit-ups (med ball)',reps:20},{name:'Seated Twists (med ball)',reps:'20 each side'},{name:'Toe Touches',reps:25}]));
-      exs3.push(bbPushupsDescending(19));
-    } else if(w === 11){
-      exs3.push(SS('1-Arm Eccentric Pulldowns / DB Side Press', 2, 90, '1-Arm 3-Sec Eccentric Front Lat Pulldowns', '12 each arm', 'Standing DB Side Press', '12 each arm'));
-      exs3.push({name:'Incline DB Rear Delt Flyes (thumbs up)', format:'standard_sets', sets:3, reps:15});
-      exs3.push({name:'Eccentric BB Curls', format:'standard_sets', sets:2, reps:5, note:'Cheat the weight up, lower as slowly as possible.'});
-      exs3.push(coreCircuit(2, [{name:'Standing Russian Twists (45lb plate)',reps:15},{name:'Side Bends',reps:15},{name:'Crunches (feet on floor)',reps:15},{name:'Crunches (legs at 90°)',reps:15},{name:'Toe Touches',reps:15}]));
-      exs3.push(bbPushupsDescending(20));
-    }
-
-    // W12 accessories + push-up test
-    if(w === 12){
-      exs3.push(SS('1-Arm Eccentric Pulldowns / DB Side Press', 2, 90, '1-Arm 3-Sec Eccentric Front Lat Pulldowns', '10 each arm', 'Standing DB Side Press', '10 each arm'));
-      exs3.push({name:'Incline DB Rear Delt Flyes (thumbs up)', format:'standard_sets', sets:3, reps:15});
-      exs3.push({name:'Eccentric BB Curls', format:'standard_sets', sets:3, reps:5, note:'Cheat the weight up, lower as slowly as possible.'});
-      exs3.push(coreCircuit(2, [{name:'Standing Russian Twists (45lb plate)',reps:15},{name:'Side Bends',reps:15},{name:'Crunches (feet on floor)',reps:15},{name:'Crunches (legs at 90°)',reps:15},{name:'Toe Touches',reps:15}]));
-      exs3.push({name:'Push-Up Max Test', format:'standard_sets', sets:1, reps:'Max reps', note:'One all-out set of regular push-ups. Record your number.'});
-    }
-    return {name:'Upper Body — Chins', week:w, day:d, exercises:exs3};
-  }
-
-  // ── DAY 4: POWER + CONDITIONING (not in the PDF — Vision addition) ─────────────
-  if(d === 4){
-    var exs4 = [];
-    // Helper: build N identical sets at pct% of maxKg for reps
-    function d4pct(maxKg, pct, reps, count){
-      var a = [];
-      for(var i = 0; i < count; i++) a.push({pct:pct, kg:p(maxKg,pct), reps:reps, amrap:false});
-      return a;
-    }
-
-    // ── DELOAD W5: Push Press + Box Jumps + Banded KB Swing ──────────────────────
-    if(w === 5){
-      var pp5kg = p(B,50);
-      exs4.push({name:'Push Press', format:'percentage_sets', blab_lift:'bench', rest:120,
-        sets:[{pct:50,kg:pp5kg,reps:5,amrap:false},{pct:50,kg:pp5kg,reps:5,amrap:false},{pct:50,kg:pp5kg,reps:5,amrap:false}],
-        note:'Dip and drive. Use leg drive to initiate, press to lockout. Technical focus — deload week.'});
-      exs4.push({name:'Box Jumps', format:'standard_sets', sets:2, reps:5, rest:120,
-        note:'24". Submaximal — no max effort. Maintain the pattern. Step down between reps.',
-        prev_best:rec('Box Jumps_height'), record_key:'Box Jumps_height'});
-      exs4.push({name:'Banded KB Swing', format:'standard_sets', sets:2, reps:10, rest:90,
-        note:'16kg KB + light band. Easy effort — deload week.',
-        prev_best:rec('Banded KB Swing_load'), record_key:'Banded KB Swing_load'});
-      return {name:'Lower Power — Deload', week:w, day:d, exercises:exs4};
-    }
-
-    // ── DELOAD W10: Banded Deadlift + Box Jumps + Banded KB Swing ────────────────
-    if(w === 10){
-      exs4.push({name:'Banded Deadlift', format:'percentage_sets', blab_lift:'deadlift', rest:120,
-        sets:d4pct(D,50,3,3),
-        note:'Deload means easy. Light band. Bar speed focus — reinforce the pattern, not the load.'});
-      exs4.push({name:'Box Jumps', format:'standard_sets', sets:2, reps:5, rest:120,
-        note:'24". Submaximal — maintain reactive capacity. Step down between reps.',
-        prev_best:rec('Box Jumps_height'), record_key:'Box Jumps_height'});
-      exs4.push({name:'Banded KB Swing', format:'standard_sets', sets:2, reps:10, rest:90,
-        note:'16kg KB + light band. Easy effort.',
-        prev_best:rec('Banded KB Swing_load'), record_key:'Banded KB Swing_load'});
-      return {name:'Lower Power — Deload', week:w, day:d, exercises:exs4};
-    }
-
-    // ── SLOT 1: MAIN LIFT ─────────────────────────────────────────────────────────
-    if(w === 1) exs4.push({name:'Banded Deadlift', format:'percentage_sets', blab_lift:'deadlift', rest:180,
-      sets:d4pct(D,60,3,4), note:'Drive through the floor. Bar speed is the goal — not max load. Keep band tension consistent.'});
-    else if(w === 2) exs4.push({name:'Rack Pull', format:'percentage_sets', blab_lift:'deadlift', rest:180,
-      sets:d4pct(D,70,4,4), note:'Bar set just below knee. Pull the slack out before driving. Think: push the floor away. Handle more than your floor pull.'});
-    else if(w === 3) exs4.push({name:'Banded Deadlift', format:'percentage_sets', blab_lift:'deadlift', rest:180,
-      sets:d4pct(D,65,3,5), note:'Same bar speed focus. If it slows down — that\'s too heavy. Reduce load, keep speed.'});
-    else if(w === 4) exs4.push({name:'Hang Clean', format:'percentage_sets', blab_lift:'deadlift', rest:180,
-      sets:d4pct(D,65,3,4), note:'Start from mid-thigh hang. Violent hip extension, high pull, fast elbows. Rate of force development.'});
-    else if(w === 6) exs4.push({name:'Banded Deadlift', format:'percentage_sets', blab_lift:'deadlift', rest:180,
-      sets:d4pct(D,65,3,4), note:'Speed is everything. Contrast session to heavy Day 2 DL. Light bands, fast bar.'});
-    else if(w === 7) exs4.push({name:'Rack Pull', format:'percentage_sets', blab_lift:'deadlift', rest:180,
-      sets:d4pct(D,75,4,4), note:'Heavier than W2. Overload without full floor-pull fatigue. Squeeze the bar before you pull.'});
-    else if(w === 8) exs4.push({name:'Hang Clean', format:'percentage_sets', blab_lift:'deadlift', rest:180,
-      sets:d4pct(D,70,3,4), note:'You\'re stronger now. More aggressive hip snap. Catch should feel automatic.'});
-    else if(w === 9) exs4.push({name:'Push Press', format:'percentage_sets', blab_lift:'bench', rest:180,
-      sets:d4pct(B,65,4,4), note:'Aggressive dip and drive. Most athletic lift in the programme — full body power chain.'});
-    else if(w === 11) exs4.push({name:'Rack Pull', format:'percentage_sets', blab_lift:'deadlift', rest:180,
-      sets:d4pct(D,80,3,5), note:'Peak load of the programme. Set up perfectly. Pull the slack out, brace hard, drive. PR territory.'});
-    else if(w === 12) exs4.push({name:'Hang Clean', format:'percentage_sets', blab_lift:'deadlift', rest:180,
-      sets:d4pct(D,75,3,5), note:'12 weeks of power work pays off here. Go heavier than you think. Fast hips, fast elbows.'});
-
-    // ── SLOT 2: JUMP / PLYOMETRIC ─────────────────────────────────────────────────
-    if(w <= 4){
-      var bjSets4 = (w === 4) ? 5 : 4;
-      var bjNote4 = w === 1 ? '24". Step down — never jump down. Full hip extension at top. Log height (inches).'
-        : w === 2 ? '24". Same as W1. Step down between reps. Log height (inches).'
-        : w === 3 ? 'Attempt 30" if 24" felt comfortable W1-2. Log height achieved (inches).'
-        : '5 sets — accumulation peak. Full reset between reps. Log height (inches).';
-      exs4.push({name:'Box Jumps', format:'standard_sets', sets:bjSets4, reps:5, rest:120,
-        note:bjNote4, prev_best:rec('Box Jumps_height'), record_key:'Box Jumps_height'});
-    } else if(w === 6 || w === 7){
-      exs4.push({name:'Depth Drops into Box Jump', format:'standard_sets', sets:4, reps:5, rest:120,
-        note:'Step off 30cm box, land, immediately jump onto target box (24"+). Minimal ground contact — reactive.',
-        prev_best:rec('Depth Drops into Box Jump_height'), record_key:'Depth Drops into Box Jump_height'});
-    } else if(w === 8 || w === 9){
-      exs4.push({name:'Broad Jumps', format:'standard_sets', sets:4, reps:5, rest:120,
-        note:w === 8 ? 'Max horizontal distance. Stick the landing. Drive arms hard. Log distance (m).'
-          : 'Match or beat W8 distance. Log distance (m).',
-        prev_best:rec('Broad Jumps_dist'), record_key:'Broad Jumps_dist'});
-    } else if(w === 11 || w === 12){
-      exs4.push({name:'Max Height Box Jumps', format:'standard_sets', sets:5, reps:3, rest:120,
-        note:w === 11 ? 'True max height each set. Full rest between reps. Log height (inches) — Block 3 baseline.'
-          : 'Match or beat W11. Log final height (inches) — your 12-week power benchmark.',
-        prev_best:rec('Max Height Box Jumps_height'), record_key:'Max Height Box Jumps_height'});
-    }
-
-    // ── SLOT 3: COPENHAGEN PLANKS (timed holds) ──────────────────────────────────
-    if(w === 1) exs4.push({name:'Copenhagen Planks', format:'standard_sets', sets:3, hold_secs:20, rest:120,
-      note:'Kneel with feet anchored. Lean forward and hold isometrically. Brace glutes and hamstrings hard. Use the timer.'});
-    else if(w === 2) exs4.push({name:'Copenhagen Planks', format:'standard_sets', sets:3, hold_secs:25, rest:120,
-      note:'5 more seconds than W1. Stay rigid — no hip drop. Fight for every second.'});
-    else if(w === 3) exs4.push({name:'Copenhagen Planks', format:'standard_sets', sets:3, hold_secs:30, rest:120,
-      note:'30 seconds. Full tension throughout. Brace core, squeeze glutes, fire hamstrings.'});
-    else if(w === 4) exs4.push({name:'Copenhagen Planks', format:'standard_sets', sets:3, hold_secs:35, rest:120,
-      note:'Block 1 peak hold. 35 seconds — this is where hamstring armour is built.'});
-    else if(w === 6) exs4.push({name:'Copenhagen Planks', format:'standard_sets', sets:4, hold_secs:20, rest:120,
-      note:'Block 2 resets duration — but adds a 4th set. Build the base again.'});
-    else if(w === 7) exs4.push({name:'Copenhagen Planks', format:'standard_sets', sets:4, hold_secs:25, rest:120,
-      note:'4 sets × 25s. Stay locked — no hip sag, no relaxing between reps.'});
-    else if(w === 8) exs4.push({name:'Copenhagen Planks', format:'standard_sets', sets:4, hold_secs:30, rest:120,
-      note:'4 sets × 30s. Matching Block 1 peak but with an extra set. Strong.'});
-    else if(w === 9) exs4.push({name:'Copenhagen Planks', format:'standard_sets', sets:4, hold_secs:35, rest:120,
-      note:'Block 2 peak. 4 × 35s. Hold the position like your hamstrings depend on it — they do.'});
-    else if(w === 11) exs4.push({name:'Copenhagen Planks', format:'standard_sets', sets:4, hold_secs:40, rest:120,
-      note:'Block 3. 40 seconds. This is the top of the strength curve — full tension, no compromise.'});
-    else if(w === 12) exs4.push({name:'Copenhagen Planks', format:'standard_sets', sets:4, hold_secs:45, rest:120,
-      note:'Final week. 45 seconds. Leave everything in it. This is your benchmark hold.'});
-
-    // ── SLOT 4: KB ACCESSORY ──────────────────────────────────────────────────────
-    if(w === 1) exs4.push({name:'Banded KB Swing', format:'standard_sets', sets:4, reps:10, rest:90,
-      note:'24kg KB + light band. Hinge hard, drive hips through. Band adds resistance at the top.',
-      prev_best:rec('Banded KB Swing_load'), record_key:'Banded KB Swing_load'});
-    else if(w === 2) exs4.push({name:'Banded KB Swing', format:'standard_sets', sets:4, reps:12, rest:90,
-      note:'24kg + band. 2 more reps than W1. Drive hips through.',
-      prev_best:rec('Banded KB Swing_load'), record_key:'Banded KB Swing_load'});
-    else if(w === 3) exs4.push({name:'Banded KB Romanian Deadlift', format:'standard_sets', sets:4, reps:'10 each side', rest:90,
-      note:'24kg + band. Slow eccentric. Feel the hamstring load. Drive hips back not down.',
-      prev_best:rec('Banded KB Romanian Deadlift_load'), record_key:'Banded KB Romanian Deadlift_load'});
-    else if(w === 4) exs4.push({name:'Banded KB Good Morning', format:'standard_sets', sets:4, reps:12, rest:90,
-      note:'16kg KB + band. Soft knees, hinge from hips, feel the hamstring stretch at bottom.',
-      prev_best:rec('Banded KB Good Morning_load'), record_key:'Banded KB Good Morning_load'});
-    else if(w === 6) exs4.push({name:'Banded KB Swing', format:'standard_sets', sets:4, reps:10, rest:90,
-      note:'24kg + medium band. Back to swings for Block 2. Hinge hard, drive hips.',
-      prev_best:rec('Banded KB Swing_load'), record_key:'Banded KB Swing_load'});
-    else if(w === 7) exs4.push({name:'Banded KB Romanian Deadlift', format:'standard_sets', sets:4, reps:'12 each side', rest:90,
-      note:'28kg if available, otherwise 24kg + heavier band. Slow eccentric.',
-      prev_best:rec('Banded KB Romanian Deadlift_load'), record_key:'Banded KB Romanian Deadlift_load'});
-    else if(w === 8) exs4.push({name:'Banded KB Good Morning', format:'standard_sets', sets:4, reps:12, rest:90,
-      note:'20kg + band. Hinge from hips, feel the hamstring stretch at bottom.',
-      prev_best:rec('Banded KB Good Morning_load'), record_key:'Banded KB Good Morning_load'});
-    else if(w === 9) exs4.push({name:'Banded KB Swing', format:'standard_sets', sets:5, reps:10, rest:90,
-      note:'More sets pre-deload. 24kg + medium band. Hinge hard, drive hips.',
-      prev_best:rec('Banded KB Swing_load'), record_key:'Banded KB Swing_load'});
-    else if(w === 11) exs4.push({name:'Banded KB Good Morning', format:'standard_sets', sets:4, reps:15, rest:90,
-      note:'Higher reps Block 3. 20kg + medium band. Hinge from hips, feel the hamstring stretch.',
-      prev_best:rec('Banded KB Good Morning_load'), record_key:'Banded KB Good Morning_load'});
-    else if(w === 12) exs4.push({name:'Banded KB Swing', format:'standard_sets', sets:5, reps:10, rest:90,
-      note:'24kg + medium band. All-out effort on last set. Final benchmark.',
-      prev_best:rec('Banded KB Swing_load'), record_key:'Banded KB Swing_load'});
-
-    // ── SLOT 5: CONDITIONING FINISHER ─────────────────────────────────────────────
-    if(w === 1) exs4.push({name:'Prowler Push', format:'standard_sets', sets:4, reps:'20m', rest:120,
-      note:'Low handles, forward lean, short fast steps. Record load — sets your baseline.',
-      prev_best:rec('Prowler Push_load'), record_key:'Prowler Push_load'});
-    else if(w === 2) exs4.push({name:'Prowler Push', format:'standard_sets', sets:4, reps:'20m', rest:120,
-      note:'Increase load from W1 if W1 felt manageable. Log load.',
-      prev_best:rec('Prowler Push_load'), record_key:'Prowler Push_load'});
-    else if(w === 3) exs4.push({name:'Prowler Push', format:'standard_sets', sets:4, reps:'20m', rest:120,
-      note:'Match or beat W2 load. Log load.',
-      prev_best:rec('Prowler Push_load'), record_key:'Prowler Push_load'});
-    else if(w === 4) exs4.push({name:'Prowler Push + Pull', format:'superset', sets:3, rest:120,
-      movements:[{name:'Prowler Push',reps:'20m'},{name:'Prowler Pull',reps:'20m'}],
-      note:'Push first, turn around, pull back. One length each = one set. Log load.',
-      prev_best:rec('Prowler Push + Pull_load'), record_key:'Prowler Push + Pull_load'});
-    else if(w === 6) exs4.push({name:'Prowler Pull', format:'standard_sets', sets:4, reps:'20m', rest:120,
-      note:'Face away from sled, pull by rope hand-over-hand. Posterior chain dominant. Log load.',
-      prev_best:rec('Prowler Pull_load'), record_key:'Prowler Pull_load'});
-    else if(w === 7) exs4.push({name:'Prowler Pull', format:'standard_sets', sets:4, reps:'20m', rest:120,
-      note:'Match or beat W6 load. Log load.',
-      prev_best:rec('Prowler Pull_load'), record_key:'Prowler Pull_load'});
-    else if(w === 8) exs4.push({name:'Prowler Push + Pull', format:'superset', sets:4, rest:120,
-      movements:[{name:'Prowler Push',reps:'20m'},{name:'Prowler Pull',reps:'20m'}],
-      note:'Increase sets from W4. Push first, pull back. Log load.',
-      prev_best:rec('Prowler Push + Pull_load'), record_key:'Prowler Push + Pull_load'});
-    else if(w === 9) exs4.push({name:'Prowler Push', format:'standard_sets', sets:4, reps:'20m', rest:120,
-      note:'Max load you can move with good mechanics. Log load.',
-      prev_best:rec('Prowler Push_load'), record_key:'Prowler Push_load'});
-    else if(w === 11) exs4.push({name:'Prowler Push + Pull', format:'superset', sets:3, rest:120,
-      movements:[{name:'Prowler Push',reps:'20m'},{name:'Prowler Pull',reps:'20m'}],
-      note:'Heavy. Log load — this is your prowler benchmark.',
-      prev_best:rec('Prowler Push + Pull_load'), record_key:'Prowler Push + Pull_load'});
-    else if(w === 12) exs4.push({name:'Prowler Push', format:'standard_sets', sets:5, reps:'20m', rest:120,
-      note:'Max load. Final benchmark. Record this load — Block 2 starts here.',
-      prev_best:rec('Prowler Push_load'), record_key:'Prowler Push_load'});
-
-    return {name:'Lower Power', week:w, day:d, exercises:exs4};
-  }
-
-  return null;
 };
 
 window.blabCompleteSession = function(week, day){
@@ -8019,13 +7290,10 @@ window.blabOpenCheckin = function(){
 // blabGetSessionData delegates here when that flag is set, and every renderer,
 // set logger, history banner and completion path is the one BLAB already uses.
 //
-// BLAB IS PARKED, NOT DELETED. draftStart() moves BLAB's position, maxes, log,
-// calendar sessions and per-week history maps into `blab_paused`;
-// draftReturnToBlab() puts them back.
+// v4.9.478 — BLAB (the 12-week programme) is archived in blab_archive.js; nothing is parked any more.
 //
-// WEEKS. Internal week 1 is the baseline test week (Sat + Sun only). Weeks 2-6 are
-// training weeks 1-5; week 6 tapers Mon-Thu and retests Sat + Sun. Days are fixed
-// weekdays: 1 Mon · 2 Tue · 3 Wed · 4 Thu · 5 Sat · 6 Sun. Friday is rest.
+// WEEKS (v4.9.476). The 2027 year: week 1 = Mon 4 Jan 2027 (holding week), weeks 2-52 as the year doc.
+// Days are fixed weekdays: 1 Mon .. 7 Sun. See _yearPhase / _yearSession.
 //
 // DYNAMIC. draftAfterSession() runs on every completion and adjusts the state the
 // generator reads: maxes (from logged top sets / tests), speed-day percentages (from
@@ -8033,11 +7301,6 @@ window.blabOpenCheckin = function(){
 // the weighted pull-up load. Every change is written to draft.changes and shown.
 // ══════════════════════════════════════════════════════════════════════════════
 
-var _TRN_BLAB_DESC = {
-  id:'blab', short:'BLAB', name:'Built Like A Badass', sub:'Built Like A Badass · DeFranco Protocol',
-  days:4, weeks:12, gate48:true,
-  labels:['','Upper Body','Lower Body','Upper Body — Chins','Lower Power']
-};
 // v4.9.476 — the 2027 year plan runs under the 'draft' programme id (state and history keep their keys).
 var _TRN_DRAFT_DESC = {
   id:'draft', short:'2027', name:'Phoenix 2027', sub:'Phoenix 2027 · Strength + Shred',
@@ -8049,8 +7312,7 @@ var _TRN_DRAFT_DESC = {
 // used to hard-code 4 days / 12 weeks / the BLAB labels asks this instead.
 window.trnProgramme = function(s){
   if(s === undefined){ try { s = window.blabGetState(); } catch(_e){ s = null; } }
-  if(s && s.programme === 'draft') return _TRN_DRAFT_DESC;
-  return _TRN_BLAB_DESC;
+  return _TRN_DRAFT_DESC;   // v4.9.478 — Phoenix 2027 is the only programme (BLAB archived)
 };
 window.trnIsDraft = function(s){ return window.trnProgramme(s).id === 'draft'; };
 // Session name for a week/day, programme-aware. Draft test-week days have their own names.
@@ -8872,7 +8134,10 @@ window._yearSession = function(w, d, s){
 
   // ── MONDAY — CONDITIONING (library A / B / C by week in block; deload = Zone 2) ──
   if(d === 1){
-    if(P.ph === 0) return partsSess('Conditioning \u2014 15/15 Bike', 30, [f1515(2, 8), gtg]);
+    // v4.9.478: the holding week passed the raw spec as a part (no title, no prescription: a blank card).
+    if(P.ph === 0){ var h15 = f1515(2, 8); return partsSess('Conditioning \u2014 15/15 Bike', 30, clean([
+      part('Warm-up', '8 min easy bike or row, building the last 2 minutes.'),
+      part('15/15 Bike', h15.note, h15), gtg])); }
     if(deload || P.singles || P.taper) return partsSess('Conditioning \u2014 Zone 2', 35, [zone2, gtg]);
     var L = [null,
       [machine('titan-tartarus'), f1515(2, 8 + P.b), lib('aerobic-bikerow')],
@@ -9115,18 +8380,6 @@ window.draftStart = function(maxes, startMonday){
   var s = window.blabGetState() || {};
   var nowISO = new Date().toISOString();
   var cal = window.blabCalGet();
-  // Park BLAB, once. Starting Draft again over Draft must not overwrite the parked BLAB.
-  if(s.programme !== 'draft' && (s.active || s.week || (s.log && s.log.length))){
-    var wk = {};
-    Object.keys(s.records || {}).forEach(function(k){ if(_draftIsWkKey(k)) wk[k] = s.records[k]; });
-    s.blab_paused = {
-      active: !!s.active, paused: !!s.paused, week: s.week || 1,
-      last_completed_day: s.last_completed_day || 0, last_completed_date: s.last_completed_date || null,
-      maxes: s.maxes || null, chin_max: s.chin_max || 0, chin_established: !!s.chin_established,
-      squat_var: s.squat_var, dl_var: s.dl_var, log: s.log || [],
-      calendarSessions: (cal && cal.sessions) || [], records_wk: wk, parkedAt: nowISO
-    };
-  }
   // Per-week history maps are keyed by exercise name + week number. BLAB weeks and Draft
   // weeks are different weeks, so carrying them over would show BLAB numbers as "last week".
   if(s.records) Object.keys(s.records).forEach(function(k){ if(_draftIsWkKey(k)) delete s.records[k]; });
@@ -9149,25 +8402,6 @@ window.draftStart = function(maxes, startMonday){
   var keepCustoms = ((cal && cal.customs) || []).filter(function(c){ return !c.draft; });
   window.blabCalSave({ sessions: sched.sessions, customs: keepCustoms.concat(sched.customs) });
   return window.blabGetState();
-};
-window.draftReturnToBlab = function(){
-  var s = window.blabGetState();
-  if(!s || s.programme !== 'draft' || !s.blab_paused) return false;
-  var b = s.blab_paused, cal = window.blabCalGet();
-  s.draft_parked = { draft: s.draft, maxes: s.maxes, week: s.week, last_completed_day: s.last_completed_day,
-                     log: s.log, programme_started: s.programme_started, parkedAt: new Date().toISOString() };
-  if(s.records) Object.keys(s.records).forEach(function(k){ if(_draftIsWkKey(k)) delete s.records[k]; });
-  Object.keys(b.records_wk || {}).forEach(function(k){ s.records[k] = b.records_wk[k]; });
-  delete s.programme; delete s.draft;
-  s.programme_started = new Date().toISOString();
-  s.active = b.active; s.paused = b.paused; s.week = b.week;
-  s.last_completed_day = b.last_completed_day; s.last_completed_date = b.last_completed_date;
-  s.maxes = b.maxes; s.chin_max = b.chin_max; s.chin_established = b.chin_established;
-  s.squat_var = b.squat_var; s.dl_var = b.dl_var; s.log = b.log || [];
-  delete s.blab_paused;
-  window.blabSaveState(s);
-  window.blabCalSave({ sessions: b.calendarSessions || [], customs: ((cal && cal.customs) || []).filter(function(c){ return !c.draft; }) });
-  return true;
 };
 
 // ── the engine ───────────────────────────────────────────────────────────────
@@ -10616,10 +9850,8 @@ window.draftOpenSetup = function(){
     field('draft-press', 'Strict Press 1RM (kg)', 'Leave blank if unknown: estimated from your bench until you test it.', m.press || '') +
     '<div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px;margin:6px 0 18px;font-size:12px;color:var(--text2);line-height:1.5;">' +
       (s.programme === 'draft' ? 'Restarting resets Draft progress to the test week. ' : '') +
-      (s.programme !== 'draft' && s.active ? 'Your BLAB programme is parked, not deleted: position, maxes, log and calendar are kept and you can switch back here. ' : '') +
       'Records and history are kept.</div>' +
     '<button id="draft-setup-go" style="width:100%;padding:20px;background:var(--gold);border:none;border-radius:var(--radius);font-family:var(--font-d);font-size:15px;font-weight:900;text-transform:uppercase;letter-spacing:2px;color:#000;">' + (isDraft ? 'Restart Block 1 →' : 'Start Road to Draft Day →') + '</button>' +
-    (isDraft && s.blab_paused ? '<button id="draft-setup-blab" style="width:100%;margin-top:12px;padding:14px;background:transparent;border:1px solid var(--border2);border-radius:var(--radius);font-family:var(--font-d);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--text2);">Switch back to BLAB (Week ' + (s.blab_paused.week || 1) + ')</button>' : '') +
     '<div id="draft-setup-err" style="color:var(--orange);font-size:12px;margin-top:10px;"></div>' +
   '</div>';
   document.body.appendChild(ov);
@@ -10633,13 +9865,6 @@ window.draftOpenSetup = function(){
       return;
     }
     window.draftStart(mx, start);
-    close();
-    if(typeof renderTodayScreen === 'function') renderTodayScreen();
-    if(typeof navTo === 'function') navTo('today');
-  };
-  var bb = document.getElementById('draft-setup-blab');
-  if(bb) bb.onclick = function(){
-    window.draftReturnToBlab();
     close();
     if(typeof renderTodayScreen === 'function') renderTodayScreen();
     if(typeof navTo === 'function') navTo('today');

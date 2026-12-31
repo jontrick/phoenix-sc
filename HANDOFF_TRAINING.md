@@ -825,3 +825,15 @@ Spec: Claude Doc "Jon — 2027 Training Year (Strength + Shred)" (claude.ai/arti
   runners), calf mode (`_draftCalfOn`, `_draftCalfSwap`), push-testing-back (`draftPushTestsPlan`, `draftPushTests`
   and its Adjust Plan section). Carry now regenerates from `_yearSession`. 6 tests for archived code removed.
   `MINE` blabCalGet count 39 → 28. Legacy `s.draftCalf` is still read by injury modes (old saved data only).
+
+### v4.9.478 — BLAB removed (1 Jan 2027)
+- `blabGetSessionData` now returns the 2027 session or `null`; BLAB's 12-week content, BLAB parking in
+  `draftStart`, `blabOpenSetup`, `draftReturnToBlab`, `_phxDevBlabSetup`, the setup screen's "back to BLAB"
+  button and `_TRN_BLAB_DESC` are in blab_archive.js. `trnProgramme()` always answers Phoenix 2027.
+- **Bug fixed on the way:** the holding-week Monday (Mon 4 Jan) passed the 15/15 spec in raw as a part, so the
+  card had no title and no prescription. It now has a warm-up, the 15/15 card and the pull-up part like every other
+  Monday. YEAR BUILD now asserts every exercise is named and every conditioning part has a title and kind (proved:
+  red on the old code, green on the fix).
+- Tests: 36 BLAB-content tests archived (tests/archive/blab_tests.mjs, not run); calendar fixture `schedule()` and
+  the SETS / SSHIST superset-history tests now run on the 2027 plan (Pendlay Row / Band Pull-Apart, week 2 Tue).
+  Harness: the 48-combo sweep and 30 BLAB content pins removed; MINE 28 → 27.

@@ -842,3 +842,10 @@ than the exercise (#2), one PB slot for every circuit (#3), and the same shape a
   (`_draftRepairSat7` … `_draftHybrid1229`), calf mode, push-tests / extend / noTests / dropped / ramp1515, the
   Adjust Plan push-tests UI, field / pitch drill code paths, the BLAB 12-week content + BLAB setup/return flows,
   the old AI programme generator. Keep: guided runners, log sheet, injury modes, carry, engine. Owner: Training.
+  **DONE v4.9.477** one-off seeds, calf mode, push-tests. **DONE v4.9.478** BLAB 12-week content, BLAB parking /
+  setup / return, `_TRN_BLAB_DESC` (2027 is the only programme); 36 BLAB-content functional tests and 30 harness
+  pins archived (tests/archive/blab_tests.mjs, not run); calendar fixture + superset-history tests migrated to the
+  2027 plan; nutrition day-label expectations updated (Training edited tests/nutrition.mjs — strings only).
+  **STILL TO GO:** the old AI programme generator (athlete.aiProgramme / PHOENIX_COACHING_PROMPT); the BLAB-only
+  48h gate code (gate48 is false for 2027, so it never fires); the max-reps `_lastsets` writer whose reader went
+  with the BLAB content; field / pitch drill code paths.

@@ -849,3 +849,7 @@ than the exercise (#2), one PB slot for every circuit (#3), and the same shape a
   **STILL TO GO:** the old AI programme generator (athlete.aiProgramme / PHOENIX_COACHING_PROMPT); the BLAB-only
   48h gate code (gate48 is false for 2027, so it never fires); the max-reps `_lastsets` writer whose reader went
   with the BLAB content; field / pitch drill code paths.
+  **AI generator — held, not done (1 Jan):** `athlete.aiProgramme` is read at ~85 sites in 45 functions, including
+  sign-in routing (`_phxIsFullyOnboardedAthlete` requires it — removing it sends an onboarded user back to the
+  questionnaire), `_loadProfileAndRouteInner`, Nutrition's tile, Agoge and the weekly check-in. Today already skips
+  it while the 2027 plan is active, so Jon sees none of it. Needs its own design + PM sign-off, not a rip-out.

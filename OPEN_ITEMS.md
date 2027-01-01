@@ -84,6 +84,12 @@ Shipped: water out (`fbPushWater` from `nutAddWater` / `nutUndoLastWater` /
 
 ---
 
+## PEPTIDES — 2027 restart + training-style app (Jon, 1 Jan 2027; built from the TRAINING chat, domain flagged)
+- [x] v4.9.485 Phase 4 restart from Mon 4 Jan = his Phase 3 doses re-dated; one-shot apply on his account.
+- [ ] Today card parity, Change / Ask box, calendar view, printable PDF — in progress, same chat. Owner: Training (for Jon).
+- [ ] JON — Retatrutide restart dose after ~4 weeks off: his decision with whoever advises him; app holds the last
+      recorded dose (10 mg) behind "Start today". NOT prescribed by any chat.
+
 ## PEPTIDES AUDIT — 31 Oct 2026 (Training chat, at Jon's request; peptides owner please read)
 
 Jon: "buggy and annoying ... can't see a previous day ... app says 2ml but I add one and

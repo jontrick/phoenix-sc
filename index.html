@@ -3556,7 +3556,7 @@ var sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{
 });
 
 // ====== VERSION / CACHE BUST ======
-var APP_VERSION='4.9.484';
+var APP_VERSION='4.9.485';
 // v4.9.453 — Jon 1 Dec: "Need to fix the fact sonnet version retired". The model was hard-coded as
 // claude-sonnet-4-5 in 9 places (coach, core / WOD builders, peptide + nutrition helpers); it is now
 // one constant, so the next retirement is a one-line change. Calls go through the phoenix-coach
@@ -34732,6 +34732,23 @@ function _pepSeedRecovery1121(){
       items: [{ compoundId: "tb500", dose: 2, days: [1, 4] }, { compoundId: "bpc157", dose: 0.5, days: "daily" }] }).ok;
   } catch(_e){ if(typeof _phxRecordWriteError === "function") _phxRecordWriteError("pep.recovery1121", _e, {}); return false; }
 }
+// v4.9.485 — Jon, 1 Jan 2027: restart on Mon 4 Jan. Applies Phase 4 ONCE on his account (the same tap he would
+// make in MY PEPTIDES), from 2 Jan to the end of January. pepApplyPhase backs up the state first and carries his
+// open-vial facts and counted stock. Never on anyone else's account; never twice; never over a later choice.
+function _pepSeedRestart0104(){
+  try {
+    var _uid = currentSession && currentSession.user && currentSession.user.id;
+    if(_uid !== "df7fc046-0dd6-4416-b0ce-44b55fa2fb8e") return false;
+    var ps = pepGetState();
+    if(!ps || !(ps.stacks || []).length || ps.seedRestart0104 || ps.activePhase === "phase4") return false;
+    var t = _pepToday();
+    if(t < "2027-01-02" || t > "2027-01-31") return false;
+    ps.seedRestart0104 = true; pepSaveState(ps);
+    var r = pepApplyPhase("phase4");
+    if(!r || !r.ok){ if(typeof _phxRecordWriteError === "function") _phxRecordWriteError("pep.restart0104.apply", new Error(((r && r.problems) || []).join("; ") || "apply failed"), {}); return false; }
+    return true;
+  } catch(_e){ if(typeof _phxRecordWriteError === "function") _phxRecordWriteError("pep.restart0104", _e, {}); return false; }
+}
 function _pepTabMine(ps){
   var stacks = ps.stacks || [];
   if(!stacks.length){
@@ -34807,6 +34824,7 @@ function _pepTabMore(ps){
 
 function pepRenderScreen(){
   _pepSeedRecovery1121();
+  _pepSeedRestart0104();
   var body = document.getElementById("pep-screen-body");
   if(!body) return;
   var ps = pepGetState();
@@ -35392,6 +35410,7 @@ function pepToggleDose(compoundId, dateISO){
 // with the mg/mcg amount AND the units/mL to draw from the current recon.
 function pepRenderTodayTile(){
   _pepSeedRecovery1121();
+  _pepSeedRestart0104();
   var tile = document.getElementById("today-peptide-tile");
   if(!tile) return;
   var ps = pepGetState();
@@ -38291,7 +38310,37 @@ var _PEP_PHASES = [
     {compoundId:"tesamorelin", dose:2, startDate:"2026-09-08", end_date:"2026-10-02", freq:"6 day", vialMg:10, waterMl:2, status:"complete", notes:"Bridge finished 2 Oct."},
     {compoundId:"dsip", dose:0.3, startDate:"2026-09-01", freq:"as needed", vialMg:5, waterMl:2, continuous:true, status:"instock", notes:"As needed, 30-60 min before sleep."}
   ]
+  },
+  // v4.9.485 — Jon, 1 Jan 2027: off since the first week of December; back on from Mon 4 Jan, same day as the
+  // 2027 training year. Asked for "same as before" doses: this is PHASE 3 AS HE RECORDED IT, re-dated. No dose here
+  // is new — every figure is his Phase 3 figure. Base restarts 4 Jan; NAD+ and TA-1 begin fresh 8-week courses on
+  // 4 Jan with his own step-ups; GHK-Cu waits for its own 30-days-off rule after the 7 Dec course end -> Wed 6 Jan;
+  // Retatrutide and 5-Amino-1MQ stay paused exactly as Phase 3 had them (Start today when he decides).
+  {
+    id: "phase4",
+    name: "Phase 4 - Restart from Mon 4 Jan 2027",
+    from: "2027-01-04",
+    to: null,
+    summary: "Phase 3 restarted as recorded. Base from Mon 4 Jan: BPC-157 daily, TB-500 Mondays, Ipamorelin + CJC-1295 nightly (Mon off). NAD+ and TA-1 fresh 8-week courses from 4 Jan; GHK-Cu 30 days from Wed 6 Jan. Retatrutide and 5-Amino-1MQ paused.",
+    stacks: [
+    {compoundId:"bpc157", dose:0.5, startDate:"2027-01-04", freq:"daily", vialMg:10, waterMl:2, continuous:true, status:"instock", planned:true, notes:"Base. Daily, any time."},
+    {compoundId:"tb500", dose:2, startDate:"2027-01-04", freq:"mon", vialMg:10, waterMl:2, continuous:true, status:"instock", planned:true, notes:"Base. 2mg maintenance, Monday only."},
+    {compoundId:"ipamorelin", dose:0.3, startDate:"2027-01-04", freq:"6 day", vialMg:10, waterMl:2, continuous:true, status:"instock", planned:true, notes:"Base. 300mcg pre-sleep, Monday off. Inject first, CJC 15 min after."},
+    {compoundId:"cjc1295", dose:0.2, startDate:"2027-01-04", freq:"6 day", vialMg:10, waterMl:2, continuous:true, status:"instock", planned:true, notes:"Base. 200mcg, 15 min after Ipamorelin, Monday off."},
+    {compoundId:"ghkcu", dose:1, startDate:"2027-01-06", end_date:"2027-02-04", freq:"daily", vialMg:50, waterMl:2, status:"instock", planned:true,
+     escalation_schedule:[{"days": "1-15", "dose_mg": 1}, {"days": "16-30", "dose_mg": 2}],
+     notes:"30-day course from Wed 6 Jan (30 days off after the 7 Dec end): 1mg days 1-15, 2mg days 16-30, last dose Thu 4 Feb. Then 30 days off."},
+    {compoundId:"nad", dose:50, startDate:"2027-01-04", vialMg:500, waterMl:2, cycleWeeks:8, offWeeks:4, status:"instock", planned:true, active_days:[1, 3, 5], escalation_schedule:[{"week": 1, "dose_mg": 50}, {"week_from": 2, "dose_mg": 100}], notes:"8-week course from Mon 4 Jan, Mon/Wed/Fri: 50mg week 1, 100mg from week 2. Then 4 weeks off."},
+    {compoundId:"ta1", dose:1.6, startDate:"2027-01-04", freq:"wed/sat", vialMg:10, waterMl:2, cycleWeeks:8, offWeeks:4, status:"instock", planned:true, escalation_schedule:[{"weeks": "1-4", "dose_mg": 1.6}, {"week_from": 5, "dose_mg": 3.2}], notes:"8-week course from 4 Jan, Wed + Sat (first dose Wed 6 Jan): 1.6mg weeks 1-4, 3.2mg from week 5. Then 4 weeks off."},
+    {compoundId:"retatrutide", dose:10, startDate:"2027-01-04", interval_days:6, vialMg:30, waterMl:1.8, continuous:true, status:"instock", paused:true, notes:"Paused, as in Phase 3. About 4 weeks off: check the restart dose with whoever advises you before tapping Start today - the dose here is your last recorded one."},
+    {compoundId:"5amq", dose:0.5, startDate:"2027-01-04", freq:"daily", vialMg:5, waterMl:1, status:"pipeline", paused:true, notes:"On hold, as in Phase 3 - 15mg in stock, a full course needs 45mg."},
+    {compoundId:"motsc", dose:10, startDate:"2026-10-14", vialMg:10, waterMl:0.5, status:"complete", injection_dates:["2026-10-14", "2026-10-19", "2026-10-24", "2026-10-29"], notes:"Course 2 complete."},
+    {compoundId:"epitalon", dose:5, startDate:"2026-09-04", vialMg:10, waterMl:1, status:"complete", notes:"Course 2 finished."},
+    {compoundId:"tesamorelin", dose:2, startDate:"2026-09-08", end_date:"2026-10-02", freq:"6 day", vialMg:10, waterMl:2, status:"complete", notes:"Bridge finished 2 Oct."},
+    {compoundId:"dsip", dose:0.3, startDate:"2026-09-01", freq:"as needed", vialMg:5, waterMl:2, continuous:true, status:"instock", notes:"As needed, 30-60 min before sleep."}
+  ]
   }
+
 ];
 
 // Built-in phases plus anything he has built in the app.

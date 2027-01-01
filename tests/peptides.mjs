@@ -5875,4 +5875,56 @@ const settle = () => new Promise(r => setTimeout(r, 0));
     assert.ok(!/data-pep-schedstart="bpc157"/.test(h), 'not on a running one');
     assert.ok(/every 6 days/.test(h), 'Reta reads every 6 days, not weekly');
   });
+
+  // ── v4.9.485: Phase 4 — Jon's restart, Mon 4 Jan 2027 (his Phase 3 doses, re-dated) ─────────────
+  test('PHASE4 restart: base from Mon 4 Jan with no tap, NAD+/TA-1 fresh 8-week courses, GHK-Cu 6 Jan-4 Feb, Reta and 5-Amino paused, doses = Phase 3', () => {
+    reset(); signIn('jon');
+    const st = app.pepGetState(); st.settings = {}; st.stacks = []; app.pepSaveState(st);
+    const realToday = app._pepToday;
+    try {
+      app._pepToday = () => '2027-01-02';
+      const r = app.pepApplyPhase('phase4');
+      assert.equal(r.ok, true, JSON.stringify(r.problems || ''));
+    } finally { app._pepToday = realToday; }
+    const by = Object.fromEntries(app.pepGetState().stacks.map((x) => [x.compoundId, x]));
+    const c = (id) => app._pepCompound(id);
+    const due = (id, iso) => app._pepStackDueOn(by[id], c(id), new Date(iso + 'T12:00:00')) !== null;
+    const dose = (id, iso) => { const dn = app._pepStackDueOn(by[id], c(id), new Date(iso + 'T12:00:00')); const x = dn === null ? null : app._pepDoseOn(by[id], c(id), dn); return x && x.dose !== undefined ? x.dose : x; };
+    ['bpc157','tb500','ipamorelin','cjc1295','nad','ta1','ghkcu'].forEach((id) => assert.ok(!by[id].awaitingStart, id + ' needs no tap'));
+    assert.ok(!due('bpc157', '2027-01-03') && due('bpc157', '2027-01-04'), 'BPC from Mon 4 Jan, not before');
+    assert.ok(due('tb500', '2027-01-04') && !due('tb500', '2027-01-05') && due('tb500', '2027-01-11'), 'TB-500 Mondays');
+    assert.ok(!due('ipamorelin', '2027-01-04') && due('ipamorelin', '2027-01-05') && !due('cjc1295', '2027-01-11'), 'Ipa + CJC, Monday off');
+    assert.ok(due('nad', '2027-01-04') && due('nad', '2027-01-06') && !due('nad', '2027-01-05'), 'NAD+ Mon/Wed/Fri from 4 Jan');
+    assert.ok(!due('ta1', '2027-01-04') && due('ta1', '2027-01-06') && due('ta1', '2027-01-09'), 'TA-1 Wed + Sat, first Wed 6 Jan');
+    assert.ok(!due('ghkcu', '2027-01-05') && due('ghkcu', '2027-01-06') && due('ghkcu', '2027-02-04') && !due('ghkcu', '2027-02-05'), 'GHK-Cu 30 days');
+    assert.equal(dose('ghkcu', '2027-01-20'), 1, 'GHK-Cu day 15: 1mg'); assert.equal(dose('ghkcu', '2027-01-21'), 2, 'day 16: 2mg');
+    assert.equal(by.retatrutide.awaitingStart, true, 'Reta paused'); assert.equal(by['5amq'].awaitingStart, true, '5-Amino paused');
+    // the doses are his Phase 3 doses — nothing new was prescribed
+    const p3 = Object.fromEntries(app._PEP_PHASES.find((p) => p.id === 'phase3').stacks.map((x) => [x.compoundId, x]));
+    app._PEP_PHASES.find((p) => p.id === 'phase4').stacks.forEach((x) => {
+      assert.equal(x.dose, p3[x.compoundId].dose, x.compoundId + ' dose = Phase 3');
+      assert.deepEqual(x.escalation_schedule || null, p3[x.compoundId].escalation_schedule || null, x.compoundId + ' steps = Phase 3');
+    });
+  });
+  test('PHASE4 seed 0104: applied once on Jon\'s account from 2 Jan, never for anyone else, never twice, never over a later choice', () => {
+    const realToday = app._pepToday;
+    try {
+      app._pepToday = () => '2027-01-02';
+      reset(); signIn('someone-else');
+      const o = app.pepGetState(); o.settings = {}; o.stacks = []; app.pepSaveState(o); app.pepApplyPhase('phase3');
+      assert.equal(app._pepSeedRestart0104(), false); assert.equal(app.pepGetState().activePhase, 'phase3', 'nobody else');
+      reset(); signIn('df7fc046-0dd6-4416-b0ce-44b55fa2fb8e');
+      const st = app.pepGetState(); st.settings = {}; st.stacks = []; app.pepSaveState(st);
+      app._pepToday = () => '2027-01-01';
+      app.pepApplyPhase('phase3');
+      assert.equal(app._pepSeedRestart0104(), false, 'not before 2 Jan');
+      app._pepToday = () => '2027-01-02';
+      assert.equal(app._pepSeedRestart0104(), true);
+      assert.equal(app.pepGetState().activePhase, 'phase4');
+      assert.equal(app._pepSeedRestart0104(), false, 'once');
+      app.pepApplyPhase('phase3');   // he goes back to Phase 3 on purpose
+      assert.equal(app._pepSeedRestart0104(), false, 'his later choice stands');
+      assert.equal(app.pepGetState().activePhase, 'phase3');
+    } finally { app._pepToday = realToday; }
+  });
 }

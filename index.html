@@ -3556,7 +3556,7 @@ var sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{
 });
 
 // ====== VERSION / CACHE BUST ======
-var APP_VERSION='4.9.486';
+var APP_VERSION='4.9.487';
 // v4.9.453 — Jon 1 Dec: "Need to fix the fact sonnet version retired". The model was hard-coded as
 // claude-sonnet-4-5 in 9 places (coach, core / WOD builders, peptide + nutrition helpers); it is now
 // one constant, so the next retirement is a one-line change. Calls go through the phoenix-coach
@@ -34698,14 +34698,192 @@ function _pepChangeLine(r){
   var c = _pepCompound(r.compoundId) || {name: r.compoundId, doseUnit: ""}, u = c.doseUnit || "";
   var dd = function(iso){ return iso ? _pepNiceDay(iso) : ""; };
   if(r.op === "skip") return c.name + " skipped " + dd(r.date);
-  if(r.op === "move") return c.name + " moved " + dd(r.date) + " \u2192 " + dd(r.to) + (r.dose ? " (" + r.dose + " " + u + ")" : "");
-  if(r.op === "dose_day") return c.name + " " + r.dose + " " + u + " on " + dd(r.date);
-  if(r.op === "dose_on") return c.name + " " + r.dose + " " + u + " from " + dd(r.date) + " on";
+  if(r.op === "move") return c.name + " moved " + dd(r.date) + " \u2192 " + dd(r.to) + (r.dose ? " (" + _pepFmtDose(r.dose, u) + ")" : "");
+  if(r.op === "dose_day") return c.name + " " + _pepFmtDose(r.dose, u) + " on " + dd(r.date);
+  if(r.op === "dose_on") return c.name + " " + _pepFmtDose(r.dose, u) + " from " + dd(r.date) + " on";
   if(r.op === "pause") return c.name + " paused";
   if(r.op === "start") return c.name + " started " + dd(r.date);
   return r.op;
 }
 function _pepNiceDay(iso){ var t = new Date(iso + "T12:00:00"); return ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][t.getDay()] + " " + t.getDate() + " " + ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][t.getMonth()]; }
+// ═══ v4.9.487 — CHANGE / ASK for peptides: the training plan's Change session screen, for doses. Opens on a day
+// (today by default); every dose due that day has Skip / Move / Dose; paused compounds have Start today; running
+// ones can be paused; Ask Phoenix turns plain words into the same closed list, previewed before anything is saved.
+var _PEP_ACC = "#7B68EE";
+function _pepEsc(t){ return String(t == null ? "" : t).replace(/[&<>"]/g, function(ch){ return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[ch]; }); }
+function _pepDueList(ps, iso){
+  return (ps.stacks || []).filter(function(st){ return st && _pepCompound(st.compoundId) && st.status !== "complete"; })
+    .map(function(st){ return { id: st.compoundId, c: _pepCompound(st.compoundId), dose: _pepPlannedOn(ps, st.compoundId, iso), skipped: _pepIsSkipped(ps, iso, st.compoundId) }; })
+    .filter(function(x){ return x.dose !== null || x.skipped; });
+}
+// A number, asked for in a DOM modal (native prompt() is banned - CLAUDE.md rule 4).
+function _pepAskNumber(title, value, unit, done){
+  var old = document.getElementById("pep-num-modal"); if(old) old.remove();
+  var m = document.createElement("div"); m.id = "pep-num-modal";
+  m.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9950;display:flex;align-items:center;justify-content:center;padding:24px;";
+  m.innerHTML = "<div style=\"background:var(--bg2);border:1px solid var(--border2);border-radius:var(--radius);padding:18px;width:100%;max-width:340px;\">" +
+    "<div style=\"font-family:var(--font-d);font-size:15px;font-weight:900;text-transform:uppercase;color:var(--text);margin-bottom:10px;\">" + _pepEsc(title) + "</div>" +
+    "<div style=\"display:flex;gap:8px;align-items:center;\"><input id=\"pep-num-in\" type=\"number\" inputmode=\"decimal\" step=\"any\" value=\"" + _pepEsc(value) + "\" style=\"flex:1;padding:12px;background:var(--bg3);border:1px solid var(--border2);border-radius:var(--radius);color:var(--text);font-size:18px;\">" +
+    "<span style=\"color:var(--text3);\">" + _pepEsc(unit) + "</span></div>" +
+    "<div style=\"display:flex;gap:8px;margin-top:14px;\"><button data-pn=\"ok\" style=\"flex:2;padding:11px;background:" + _PEP_ACC + ";border:none;border-radius:var(--radius);color:#fff;font-family:var(--font-d);font-weight:900;letter-spacing:2px;text-transform:uppercase;\">Save</button>" +
+    "<button data-pn=\"x\" style=\"flex:1;padding:11px;background:none;border:1px solid var(--border2);border-radius:var(--radius);color:var(--text2);font-family:var(--font-d);letter-spacing:2px;text-transform:uppercase;\">Cancel</button></div></div>";
+  document.body.appendChild(m);
+  if(typeof _phxKeyboardSafe === "function") try { _phxKeyboardSafe(m); } catch(_k){}
+  m.onclick = function(ev){
+    var b = ev.target.closest ? ev.target.closest("[data-pn]") : null; if(!b) return;
+    var v = parseFloat((document.getElementById("pep-num-in") || {}).value);
+    m.remove(); if(b.getAttribute("data-pn") === "ok") done(v);
+  };
+}
+function _pepSay(msg){
+  var t = document.createElement("div");
+  t.style.cssText = "position:fixed;left:16px;right:16px;bottom:90px;z-index:9960;background:var(--bg2);border:1px solid " + _PEP_ACC + ";color:var(--text);padding:12px 14px;border-radius:var(--radius);font-size:13px;";
+  t.textContent = String(msg || ""); document.body.appendChild(t); setTimeout(function(){ t.remove(); }, 3800);
+}
+function pepOpenChanges(iso){
+  iso = /^\d{4}-\d{2}-\d{2}$/.test(iso || "") ? iso : _pepToday();
+  var old = document.getElementById("pep-changes"); if(old) old.remove();
+  var ps = pepGetState(), today = _pepToday();
+  var ov = document.createElement("div"); ov.id = "pep-changes";
+  ov.style.cssText = "position:fixed;inset:0;background:var(--bg);z-index:9600;overflow-y:auto;padding:0 0 40px;";
+  var btn = function(attr, label, solid){ return "<button " + attr + " style=\"padding:7px 10px;background:" + (solid ? _PEP_ACC : "transparent") + ";color:" + (solid ? "#fff" : "var(--text2)") + ";border:1px solid " + (solid ? _PEP_ACC : "var(--border2)") + ";border-radius:var(--radius);font-family:var(--font-d);font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;\">" + label + "</button>"; };
+  var sec = function(t){ return "<div style=\"font-family:var(--font-d);font-size:10px;letter-spacing:3px;text-transform:uppercase;color:var(--text3);padding:16px 14px 6px;\">" + t + "</div>"; };
+  var days = "";
+  for(var k = 0; k < 7; k++){
+    var di = _pepAddDays(today, k), on = di === iso;
+    days += "<button data-pc=\"day\" data-d=\"" + di + "\" style=\"flex:0 0 auto;padding:8px 10px;background:" + (on ? _PEP_ACC : "var(--bg3)") + ";color:" + (on ? "#fff" : "var(--text2)") + ";border:1px solid " + (on ? _PEP_ACC : "var(--border)") + ";border-radius:var(--radius);font-family:var(--font-d);font-size:12px;font-weight:700;\">" + (k === 0 ? "Today" : _pepNiceDay(di).split(" ").slice(0, 2).join(" ")) + "</button>";
+  }
+  var due = _pepDueList(ps, iso);
+  var rows = due.length ? due.map(function(x){
+    var u = x.c.doseUnit || "";
+    return "<div style=\"display:flex;align-items:center;gap:8px;padding:11px 14px;border-bottom:1px solid var(--border);\">" +
+      "<div style=\"flex:1;min-width:0;\"><div style=\"font-family:var(--font-d);font-size:15px;font-weight:700;color:var(--text);" + (x.skipped ? "text-decoration:line-through;opacity:.6;" : "") + "\">" + _pepEsc(x.c.name) + "</div>" +
+      "<div style=\"font-size:12px;color:var(--text3);\">" + (x.skipped ? "Skipped" : _pepEsc(_pepFmtDose(x.dose, u))) + "</div></div>" +
+      (x.skipped ? "" : btn("data-pc=\"skip\" data-id=\"" + x.id + "\"", "Skip") + btn("data-pc=\"move\" data-id=\"" + x.id + "\"", "Move") + btn("data-pc=\"dose\" data-id=\"" + x.id + "\" data-v=\"" + x.dose + "\"", "Dose", true)) +
+      "</div>";
+  }).join("") : "<div style=\"padding:10px 14px;font-size:13px;color:var(--text3);\">Nothing due this day.</div>";
+  var paused = (ps.stacks || []).filter(function(st){ return st && st.awaitingStart && st.status !== "complete" && _pepCompound(st.compoundId); });
+  var running = (ps.stacks || []).filter(function(st){ return st && !st.awaitingStart && st.status !== "complete" && _pepCompound(st.compoundId) && st.freq !== "as needed"; });
+  var pr = paused.map(function(st){ return "<div style=\"display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--border);\"><div style=\"flex:1;font-size:14px;color:var(--text);\">" + _pepEsc(_pepCompound(st.compoundId).name) + " <span style=\"font-size:11px;color:var(--text3);\">paused</span></div>" + btn("data-pc=\"start\" data-id=\"" + st.compoundId + "\"", "Start today", true) + "</div>"; }).join("") +
+           running.map(function(st){ return "<div style=\"display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--border);\"><div style=\"flex:1;font-size:14px;color:var(--text);\">" + _pepEsc(_pepCompound(st.compoundId).name) + "</div>" + btn("data-pc=\"pause\" data-id=\"" + st.compoundId + "\"", "Pause") + "</div>"; }).join("");
+  var chg = (ps.changes || []).slice().reverse();
+  var cr = chg.length ? chg.map(function(r){ return "<div style=\"display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--border);\"><div style=\"flex:1;font-size:13px;color:var(--text2);\">" + _pepEsc(_pepChangeLine(r)) + "</div>" + btn("data-pc=\"undo\" data-id=\"" + _pepEsc(r.id) + "\"", "Undo") + "</div>"; }).join("") : "<div style=\"padding:10px 14px;font-size:13px;color:var(--text3);\">No changes yet.</div>";
+  var reqs = Array.isArray(ps.requests) ? ps.requests : [];
+  ov.innerHTML =
+    "<div style=\"display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid var(--border);background:var(--bg2);position:sticky;top:0;z-index:2;\">" +
+      "<button data-pc=\"close\" style=\"width:36px;height:36px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);font-size:18px;\">&lsaquo;</button>" +
+      "<div style=\"flex:1;\"><div style=\"font-family:var(--font-d);font-size:11px;letter-spacing:3px;text-transform:uppercase;color:" + _PEP_ACC + ";\">Peptides \u00b7 change / ask</div>" +
+      "<div style=\"font-family:var(--font-d);font-size:17px;font-weight:900;text-transform:uppercase;color:var(--text);\">" + _pepEsc(_pepNiceDay(iso)) + "</div></div></div>" +
+    "<div style=\"padding:14px;border-bottom:1px solid var(--border);\"><div style=\"font-family:var(--font-d);font-size:10px;letter-spacing:3px;text-transform:uppercase;color:" + _PEP_ACC + ";margin-bottom:8px;\">Ask Phoenix</div>" +
+      "<textarea id=\"pep-q\" rows=\"2\" placeholder=\"e.g. move TB-500 to tomorrow, or skip GHK-Cu this weekend\" style=\"width:100%;box-sizing:border-box;background:var(--bg3);border:1px solid var(--border2);border-radius:var(--radius);color:var(--text);padding:10px;font-size:15px;font-family:inherit;\"></textarea>" +
+      "<button data-pc=\"ask\" style=\"width:100%;margin-top:8px;padding:12px;background:" + _PEP_ACC + ";color:#fff;border:none;border-radius:var(--radius);font-family:var(--font-d);font-weight:900;font-size:13px;letter-spacing:2px;text-transform:uppercase;\">Ask</button>" +
+      "<div id=\"pep-ask-out\"></div>" +
+      (reqs.length ? "<div style=\"margin-top:10px;font-size:12px;color:var(--text3);\">" + reqs.length + " request" + (reqs.length === 1 ? "" : "s") + " saved for your next build session. <span data-pc=\"copy\" style=\"color:" + _PEP_ACC + ";text-decoration:underline;\">Copy them</span></div>" : "") +
+    "</div>" +
+    "<div style=\"display:flex;gap:6px;overflow-x:auto;padding:12px 14px 0;\">" + days + "</div>" +
+    sec("Doses \u00b7 " + _pepEsc(_pepNiceDay(iso))) + rows +
+    sec("Pause or start") + pr +
+    sec("Your changes") + cr;
+  document.body.appendChild(ov);
+  if(typeof _phxKeyboardSafe === "function") try { _phxKeyboardSafe(ov); } catch(_k){}
+  var again = function(){ pepOpenChanges(iso); if(typeof pepRenderTodayTile === "function") try { pepRenderTodayTile(); } catch(_e){} };
+  var apply = function(ch){ var r = pepChange(ch); if(!r.ok) _pepSay(r.problem); again(); };
+  var pending = null;
+  ov.onclick = function(ev){
+    var b = ev.target.closest ? ev.target.closest("[data-pc]") : null; if(!b) return;
+    var k2 = b.getAttribute("data-pc"), id = b.getAttribute("data-id"), c = id ? _pepCompound(id) : null;
+    if(k2 === "close"){ ov.remove(); return; }
+    if(k2 === "day"){ pepOpenChanges(b.getAttribute("data-d")); return; }
+    if(k2 === "undo"){ pepUndoChange(id); again(); return; }
+    if(k2 === "skip"){ apply({ op: "skip", compoundId: id, date: iso }); return; }
+    if(k2 === "pause"){ apply({ op: "pause", compoundId: id }); return; }
+    if(k2 === "start"){ apply({ op: "start", compoundId: id }); return; }
+    if(k2 === "move"){
+      var opts = [];
+      for(var q = 0; q < 8; q++){ var dq = _pepAddDays(today, q); if(dq !== iso && dq >= today && _pepPlannedOn(pepGetState(), id, dq) === null) opts.push({ value: dq, label: _pepNiceDay(dq), sub: q === 0 ? "Today" : "" }); }
+      _phxOpenBottomSheet({ title: "Move " + c.name, subtitle: "To which day?", options: opts, onSelect: function(v){ apply({ op: "move", compoundId: id, date: iso, to: v }); } });
+      return;
+    }
+    if(k2 === "dose"){
+      _phxOpenBottomSheet({ title: c.name + " dose", subtitle: "For how long?", options: [{ value: "dose_day", label: "Just " + _pepNiceDay(iso) }, { value: "dose_on", label: "From " + _pepNiceDay(iso) + " on", sub: "Later planned step-ups are set aside" }],
+        onSelect: function(op){ _pepAskNumber(c.name + " \u00b7 " + (op === "dose_day" ? "this day" : "from now on"), b.getAttribute("data-v"), c.doseUnit || "", function(v){ apply({ op: op, compoundId: id, date: iso, dose: v }); }); } });
+      return;
+    }
+    if(k2 === "copy"){
+      var txt = reqs.map(function(r){ return "- " + String(r.at).slice(0, 10) + ": " + r.text; }).join("\n");
+      try { navigator.clipboard.writeText("Phoenix peptide requests:\n" + txt).then(function(){ _pepSay("Copied. Paste them into your next build chat."); }); } catch(_e){ _pepSay(txt); }
+      return;
+    }
+    var out = document.getElementById("pep-ask-out");
+    if(k2 === "ask"){
+      var text = String((document.getElementById("pep-q") || {}).value || "").trim();
+      if(!text){ _pepSay("Type what you want changed."); return; }
+      b.disabled = true; b.textContent = "Thinking\u2026";
+      _pepAskCall(_pepAskPrompt(text, iso)).then(function(resp){
+        pending = _pepAskToChanges(resp);
+        if(pending.request) _pepSaveRequest(pending.request);
+        out.innerHTML = "<div style=\"margin-top:12px;background:var(--bg2);border:1px solid var(--border);border-left:3px solid " + _PEP_ACC + ";border-radius:var(--radius);padding:12px;\">" +
+          (pending.reply ? "<div style=\"font-size:14px;color:var(--text);line-height:1.5;margin-bottom:8px;\">" + _pepEsc(pending.reply) + "</div>" : "") +
+          pending.ok.map(function(ch){ return "<div style=\"font-size:13px;color:var(--text2);padding:3px 0;\">\u2022 " + _pepEsc(_pepChangeLine(ch)) + "</div>"; }).join("") +
+          pending.dropped.map(function(r){ return "<div style=\"font-size:12px;color:var(--orange);padding:2px 0;\">Left out: " + _pepEsc(r) + "</div>"; }).join("") +
+          (pending.request ? "<div style=\"font-size:12px;color:var(--text3);padding:3px 0;\">Not a dose change, saved for your next build session: " + _pepEsc(pending.request) + "</div>" : "") +
+          (pending.ok.length ? "<div style=\"display:flex;gap:8px;margin-top:10px;\"><button data-pc=\"apply\" style=\"flex:2;padding:11px;background:" + _PEP_ACC + ";color:#fff;border:none;border-radius:var(--radius);font-family:var(--font-d);font-weight:900;font-size:12px;letter-spacing:2px;text-transform:uppercase;\">Apply</button><button data-pc=\"cancel\" style=\"flex:1;padding:11px;background:none;color:var(--text2);border:1px solid var(--border2);border-radius:var(--radius);font-family:var(--font-d);font-size:12px;letter-spacing:2px;text-transform:uppercase;\">Cancel</button></div>" : "") + "</div>";
+      }).catch(function(err){ out.innerHTML = "<div style=\"margin-top:10px;font-size:13px;color:var(--orange);\">Could not reach the coach (" + _pepEsc(err && err.message) + "). Use the buttons below, or try again.</div>"; })
+        .then(function(){ b.disabled = false; b.textContent = "Ask"; });
+      return;
+    }
+    if(k2 === "cancel"){ pending = null; if(out) out.innerHTML = ""; return; }
+    if(k2 === "apply" && pending){
+      var bad = []; pending.ok.forEach(function(ch){ var r = pepChange(ch); if(!r.ok) bad.push(r.problem); });
+      pending = null; if(bad.length) _pepSay(bad.join(" ")); again();
+    }
+  };
+}
+// The prompt: his protocol as the app holds it, the next 14 days of doses, the closed list, the guard.
+function _pepAskPrompt(text, iso){
+  var ps = pepGetState(), t0 = _pepToday(), lines = [], cal = [];
+  (ps.stacks || []).forEach(function(st){
+    var c = _pepCompound(st.compoundId); if(!c || st.status === "complete") return;
+    lines.push("- " + c.name + " [id " + st.compoundId + "] " + (st.awaitingStart ? "PAUSED" : "running") + ", planned " + (st.dose || "") + " " + (c.doseUnit || "") + ", " + (st.freq || (st.interval_days ? "every " + st.interval_days + " days" : (Array.isArray(st.active_days) ? "days " + st.active_days.join("/") : ""))) + (st.notes ? " - " + String(st.notes).slice(0, 140) : ""));
+  });
+  for(var k = 0; k < 14; k++){
+    var d = _pepAddDays(t0, k), due = _pepDueList(ps, d).filter(function(x){ return !x.skipped; });
+    cal.push(d + " " + _pepNiceDay(d) + ": " + (due.length ? due.map(function(x){ return x.c.name + " " + x.dose + " " + (x.c.doseUnit || ""); }).join(", ") : "nothing"));
+  }
+  return "You are the assistant inside the Phoenix app's peptide log. The user typed a request about HIS OWN existing protocol. Turn it into changes using ONLY the change types below. Only make the changes he asks for. Never suggest a compound, a dose or a schedule he did not ask for, and never give dosing advice. If he asks for advice or anything that is not one of these changes, put it in \"request\" and make no change.\n\n" +
+    "TODAY: " + t0 + "\nTHE DAY HE IS LOOKING AT: " + iso + "\n\nHIS PROTOCOL:\n" + lines.join("\n") + "\n\nNEXT 14 DAYS:\n" + cal.join("\n") + "\n\n" +
+    "CHANGE TYPES (JSON, compoundId = the id in brackets):\n" +
+    "{\"op\":\"skip\",\"compoundId\":\"...\",\"date\":\"YYYY-MM-DD\"}\n" +
+    "{\"op\":\"move\",\"compoundId\":\"...\",\"date\":\"<day it is due>\",\"to\":\"<another day it is not due>\"}\n" +
+    "{\"op\":\"dose_day\",\"compoundId\":\"...\",\"date\":\"...\",\"dose\":<number in its unit>}  (that one day)\n" +
+    "{\"op\":\"dose_on\",\"compoundId\":\"...\",\"date\":\"...\",\"dose\":<number>}  (from that day on)\n" +
+    "{\"op\":\"pause\",\"compoundId\":\"...\"}\n{\"op\":\"start\",\"compoundId\":\"...\"}  (start a paused one today)\n\n" +
+    "The app refuses any dose under a quarter or over double the planned dose, and any day in the past.\n\n" +
+    "Reply with ONLY this JSON: {\"reply\":\"<one or two plain sentences>\",\"changes\":[...],\"request\":\"<text, or null>\"}\n\nHIS REQUEST: " + String(text).slice(0, 600);
+}
+function _pepAskCall(prompt){
+  return fetch("https://phoenix-coach.jon-d87.workers.dev", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ model: PHX_AI_MODEL, max_tokens: 1000, messages: [{ role: "user", content: prompt }] }) })
+  .then(function(res){ if(!res.ok) throw new Error("Coach error " + res.status); return res.json(); })
+  .then(function(data){ var t = (data.content && data.content[0] && data.content[0].text) || ""; var j = t.match(/\{[\s\S]*\}/); if(!j) throw new Error("No JSON in the answer"); return JSON.parse(j[0]); });
+}
+// The gate: keep only changes pepChangeProblem accepts. Nothing is stored here.
+function _pepAskToChanges(resp){
+  var out = { ok: [], dropped: [], reply: "", request: null };
+  if(!resp || typeof resp !== "object"){ out.dropped.push("No answer I could read."); return out; }
+  out.reply = String(resp.reply || "").slice(0, 400);
+  if(resp.request && String(resp.request).trim() && String(resp.request) !== "null") out.request = String(resp.request).slice(0, 600);
+  (Array.isArray(resp.changes) ? resp.changes : []).slice(0, 8).forEach(function(c){
+    var ch = { op: c && c.op, compoundId: c && c.compoundId, date: c && c.date, to: c && c.to, dose: c && c.dose != null ? parseFloat(c.dose) : null, src: "ask", why: out.reply };
+    var bad = pepChangeProblem(ch);
+    if(bad) out.dropped.push(bad); else out.ok.push(ch);
+  });
+  return out;
+}
+function _pepSaveRequest(text){
+  var ps = pepGetState(); ps.requests = (Array.isArray(ps.requests) ? ps.requests : []).concat([{ at: new Date().toISOString(), text: String(text).slice(0, 600) }]);
+  pepSaveState(ps); return true;
+}
 // End early: the block stops yesterday, so today is already back on the base plan. Doses logged
 // inside it stay logged.
 function pepEndBlock(id){
@@ -35361,6 +35539,7 @@ function _pepTabToday(ps){
   // today. Mixing a vial does not wait for a dosing day.
   h += "<button id=\"pep-any-makeup\" style=\"flex:1;padding:11px;background:none;border:1px dashed var(--border2);border-radius:var(--radius);color:var(--text3);font-family:var(--font-d);font-size:11px;font-weight:900;text-transform:uppercase;letter-spacing:1px;cursor:pointer;touch-action:manipulation;\">+ Made up a vial</button>";
   h += "</div>";
+  h += "<button onclick=\"pepOpenChanges('" + today + "');\" style=\"width:100%;margin:-6px 0 14px;padding:11px;background:transparent;border:1px solid #7B68EE;border-radius:var(--radius);color:#7B68EE;font-family:var(--font-d);font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:2px;\">Change / Ask</button>";   // v4.9.487
   }
 
   function renderSection(label, items){
@@ -35685,6 +35864,8 @@ function pepRenderTodayTile(){
   // every compound beats thirteen buttons that say the same thing.
   h += "<button data-pep-tile-anymu=\"1\" style=\"flex:1;padding:9px;background:none;border:1px dashed var(--border2);border-radius:var(--radius);color:var(--text3);font-family:var(--font-d);font-size:10px;font-weight:900;text-transform:uppercase;letter-spacing:1px;cursor:pointer;touch-action:manipulation;\">+ Made up a vial</button>";
   h += "</div>";
+  // v4.9.487 — skip / move / dose / pause / start / ask, like the training plan's Change session
+  h += "<button onclick=\"event.stopPropagation();pepOpenChanges();\" style=\"width:100%;margin-top:8px;padding:10px;background:transparent;border:1px solid #7B68EE;border-radius:var(--radius);color:#7B68EE;font-family:var(--font-d);font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:2px;\">Change / Ask</button>";
   h += "<div style=\"font-family:var(--font-d);font-size:11px;font-weight:700;color:#7B68EE;letter-spacing:1px;padding-top:10px;\">OPEN PORTAL &rsaquo;</div>";
   h += "</div>";
   tile.innerHTML = h;

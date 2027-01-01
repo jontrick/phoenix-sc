@@ -5984,4 +5984,23 @@ const settle = () => new Promise(r => setTimeout(r, 0));
       assert.equal(app.pepGetState().stacks.find((x) => x.compoundId === 'bpc157').openUsedAmt, 2.1, 'vial use kept');
     } finally { app._pepToday = real; }
   });
+
+  test('ASK: the prompt carries his protocol, the next 14 days and the no-advice rule; a proposal keeps only what the guard accepts', () => {
+    const real = app._pepToday;
+    try {
+      p4('2027-01-05');
+      const pr = app._pepAskPrompt('move TB-500 to Tuesday', '2027-01-05');
+      for (const k of ['[id tb500]', 'Retatrutide [id retatrutide] PAUSED', '2027-01-11 Mon 11 Jan: ', 'never give dosing advice', '"op":"dose_on"', 'HIS REQUEST: move TB-500 to Tuesday'])
+        assert.ok(pr.includes(k), 'missing ' + k);
+      const r = app._pepAskToChanges({ reply: 'Moved.', request: 'What dose of BPC should I run?', changes: [
+        { op: 'move', compoundId: 'tb500', date: '2027-01-11', to: '2027-01-12' },
+        { op: 'dose_on', compoundId: 'nad', date: '2027-01-06', dose: 400 },
+        { op: 'start', compoundId: 'bpc157' }, { op: 'order', compoundId: 'tb500' }, { op: 'skip', compoundId: 'ghkcu', date: '2027-01-07' } ] });
+      assert.deepEqual(r.ok.map((c) => c.op + ':' + c.compoundId), ['move:tb500', 'skip:ghkcu']);
+      assert.equal(r.dropped.length, 3); assert.equal(r.request, 'What dose of BPC should I run?');
+      r.ok.forEach((c) => assert.ok(app.pepChange(c).ok));
+      assert.equal(planned('tb500', '2027-01-12'), 2);
+      assert.ok(app._pepSaveRequest(r.request)); assert.equal(app.pepGetState().requests.length, 1);
+    } finally { app._pepToday = real; }
+  });
 }

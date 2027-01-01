@@ -1,3 +1,9 @@
+> **v4.9.487 (2 Jan 2027, Training chat for Jon)** — `pepOpenChanges(iso)`: Change / Ask screen (Today tile button +
+> portal TODAY button). Day chips (7 days); per due dose Skip / Move (sheet of free days) / Dose (this day or from now
+> on → `_pepAskNumber` DOM modal); Pause / Start today; Your changes with Undo. Ask Phoenix → `_pepAskPrompt`
+> (protocol, next 14 days, "never give dosing advice; only what he asks") → worker → `_pepAskToChanges` keeps only what
+> `pepChangeProblem` accepts; advice asks go to `ps.requests` ("Copy them"). Harness: worker egress 2 → 3 (deliberate,
+> commented), `_phxKeyboardSafe` sites 9 → 11. Browser-checked with the worker stubbed; live round-trip unproven.
 > **v4.9.486 (2 Jan 2027, Training chat for Jon)** — peptide CHANGES, closed list `PEP_CHANGE_OPS` = skip / dose_day /
 > move / dose_on / pause / start, built only on existing mechanisms (ps.skipped, one-day blocks put FIRST in
 > `st.blocks`, doseSteps, awaitingStart, pepStartToday). `pepChangeProblem` validates (dose kept within ¼×–2× of the

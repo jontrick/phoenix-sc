@@ -343,7 +343,7 @@ hasNotCode("removeItem('phx_last_write_error');_phxOpenDiagnostic();",
 }
 
 
-has("var APP_VERSION='4.9.486'", 'version is 4.9.486');
+has("var APP_VERSION='4.9.487'", 'version is 4.9.487');
 
 // ── TRAINING — the conditioning screen reopens after iOS kills the app (v4.9.407) ─
 // Browser-proven: open Mon/Wed conditioning → hidden+pagehide → relaunch → #draft-cond back;
@@ -1544,9 +1544,10 @@ function phxFnSpan(src, name) {
   // v4.9.268 raised this to 8 for pepOpenStockTake — the widest form in the
   // domain, two number fields per compound down a scrolling panel.
   // v4.9.443 raised this to 9 for pepOpenBlockBuilder (name, reason, date, a dose per compound).
-  kb === 9
-    ? ok('PEP: STRUCTURAL _phxKeyboardSafe armed at exactly 9 creation sites')
-    : bad(`PEP: STRUCTURAL _phxKeyboardSafe armed ${kb} times — expected 9 (pepOpenEditStack, pepOpenCustomVial, pepOpenBloodPanel, pepOpenImport, pepOpenMakeUp, pepOpenSavePhase, pepOpenAddDose, pepOpenStockTake, pepOpenBlockBuilder); the helper is NOT idempotent`);
+  // v4.9.487 raised this to 11: pepOpenChanges (the Ask box) and _pepAskNumber (a dose field).
+  kb === 11
+    ? ok('PEP: STRUCTURAL _phxKeyboardSafe armed at exactly 11 creation sites')
+    : bad(`PEP: STRUCTURAL _phxKeyboardSafe armed ${kb} times — expected 11 (pepOpenEditStack, pepOpenCustomVial, pepOpenBloodPanel, pepOpenImport, pepOpenMakeUp, pepOpenSavePhase, pepOpenAddDose, pepOpenStockTake, pepOpenBlockBuilder, pepOpenChanges, _pepAskNumber); the helper is NOT idempotent`);
   // v4.9.224: was 2, and the 2 came from a miscount I made and everyone
   // downstream inherited. The count pin is only as good as the enumeration
   // behind it, so the enumeration is now mechanical: every peptide overlay that
@@ -1910,9 +1911,11 @@ hasNotCode('.then(function(){});',     'PEP: empty swallow-everything then() gon
 
   const WORKER = 'phoenix-coach.jon-d87.workers.dev';
   const hits = (blk.match(new RegExp(WORKER.replace(/\./g, '\\.'), 'g')) || []).length;
-  hits === 2
-    ? ok('PEP: exactly 2 calls leave the device for the coach worker (advisor, marker scanner)')
-    : bad(`PEP: ${hits} calls to the external worker, expected 2. Every one sends Jon's data off-device to a service whose source is not in this repo — a new one must be a deliberate decision, not a diff nobody read.`);
+  // v4.9.487 — 3rd, deliberate: Jon asked (1 Jan 2027) for Ask Phoenix on peptides, the same box as training.
+  // It sends his protocol (names, planned doses, next 14 days) and his typed request; nothing from bloods.
+  hits === 3
+    ? ok('PEP: exactly 3 calls leave the device for the coach worker (advisor, marker scanner, Ask Phoenix)')
+    : bad(`PEP: ${hits} calls to the external worker, expected 3. Every one sends Jon's data off-device to a service whose source is not in this repo — a new one must be a deliberate decision, not a diff nobody read.`);
 
   const ctx = phxFnSpan(blk, '_pepBuildContext');
   if (ctx === null) { bad('PEP: _pepBuildContext missing, or its end could not be located — the advisor egress cannot be checked, and an unbounded span would scan unrelated code and report it as data leaving the device'); return; }

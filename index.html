@@ -3556,7 +3556,7 @@ var sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{
 });
 
 // ====== VERSION / CACHE BUST ======
-var APP_VERSION='4.9.487';
+var APP_VERSION='4.9.488';
 // v4.9.453 — Jon 1 Dec: "Need to fix the fact sonnet version retired". The model was hard-coded as
 // claude-sonnet-4-5 in 9 places (coach, core / WOD builders, peptide + nutrition helpers); it is now
 // one constant, so the next retirement is a one-line change. Calls go through the phoenix-coach
@@ -34526,7 +34526,7 @@ function pepBuildOrderFromPlan(){
 // got too complicated". Same data, same detail screens; the bar is now three tabs. The
 // old keys (overview/stock/adjust/order/bloods) still exist and still persist and
 // restore — they are reached from MORE and the bar shows MORE as active on them.
-var _PEP_MORE_KEYS = ["overview","stock","adjust","order","bloods"];
+var _PEP_MORE_KEYS = ["stock","adjust","order","bloods"];   // v4.9.488: overview (the calendar) is on the bar now
 function _pepNextDue(stack, c){
   var base = new Date(_pepToday() + "T12:00:00").getTime();
   for(var i = 0; i < 60; i++){
@@ -35117,7 +35117,6 @@ function _pepTabMine(ps){
 }
 function _pepTabMore(ps){
   var items = [
-    ["overview", "Schedule", "Calendar of every dose, day by day"],
     ["stock", "Stock detail", "Vial counts, sizes, make-up log, import / export"],
     ["adjust", "Protocol &amp; review", "Phases, titration, AI review"],
     ["order", "Order", "Build and copy an order"],
@@ -35149,7 +35148,8 @@ function pepRenderScreen(){
   // worse than a label you have to scroll two centimetres to reach.
   // The active tab is scrolled into view after paint, so a tab off the right
   // edge is never silently the selected one.
-  var tabs = [{key:"today",label:"TODAY"},{key:"mine",label:"MY PEPTIDES"},{key:"more",label:"MORE"}];
+  // v4.9.488 — CALENDAR on the bar, like the training app (key stays "overview" so his persisted tab resolves)
+  var tabs = [{key:"today",label:"TODAY"},{key:"overview",label:"CALENDAR"},{key:"mine",label:"MY PEPTIDES"},{key:"more",label:"MORE"}];
   var _inMore = _PEP_MORE_KEYS.indexOf(_pepTab) >= 0;
   var tabBar = "<div id=\"pep-tabbar\" style=\"display:flex;border-bottom:1px solid var(--border);background:var(--bg);overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;\">" +
     tabs.map(function(t){
@@ -35325,6 +35325,8 @@ function pepRenderScreen(){
   });
   var calMore = body.querySelector("#pep-cal-more");
   if(calMore) calMore.addEventListener("click", function(){ _pepCalWeeks += 6; pepRenderScreen(); });
+  var calEarlier = body.querySelector("#pep-cal-earlier");   // v4.9.488
+  if(calEarlier) calEarlier.addEventListener("click", function(){ _pepCalBack += 14; pepRenderScreen(); });
   var auditCopy = body.querySelector("#pep-audit-copy");
   if(auditCopy) auditCopy.addEventListener("click", pepCopyAudit);
   var histBtn = body.querySelector("#pep-hist-confirm");
@@ -37726,6 +37728,7 @@ function _pepRestoreView(){
 var _pepPhaseSel = null;    // selected phase key, null = all
 var _pepDaySel = null;      // selected calendar day
 var _pepCalWeeks = 6;       // how far the calendar is scrolled forward
+var _pepCalBack = 7;        // v4.9.488 — how many days back it shows (done / skipped / missed), like the training calendar
 
 // ── PROTOCOL OVERVIEW tab ─────────────────────────────────────────────────
 // Read-only reference: every compound, every week, dose and timing. Gated.
@@ -37865,12 +37868,17 @@ function _pepPanelCalendar(ps){
   var MON  = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
   var span = _pepCalWeeks * 7;
 
+  // v4.9.488 — laid out like the training calendar (Jon, 1 Jan 2027): the days before today with what was done,
+  // skipped or missed; week headers; a Change button on every day from today on (pepOpenChanges).
   var h = "<div style=\"display:flex;align-items:center;justify-content:space-between;margin:18px 0 8px;\">";
   h += "<div style=\"font-family:var(--font-d);font-size:11px;font-weight:900;letter-spacing:2px;text-transform:uppercase;color:var(--text3);\">Schedule</div>";
-  h += "<div style=\"font-size:10px;color:var(--text3);\">next " + span + " days</div>";
+  h += "<div style=\"font-size:10px;color:var(--text3);\">last " + _pepCalBack + " days + next " + span + "</div>";
   h += "</div>";
+  h += "<button id=\"pep-cal-earlier\" style=\"width:100%;padding:10px;margin-bottom:10px;background:none;border:1px dashed var(--border2);border-radius:var(--radius);color:var(--text3);font-family:var(--font-d);font-size:11px;font-weight:900;text-transform:uppercase;letter-spacing:2px;\">&uarr; Earlier</button>";
 
-  var base = new Date(todayISO + "T12:00:00").getTime();
+  var base = new Date(todayISO + "T12:00:00").getTime() - _pepCalBack * 86400000;
+  var _lastWk = null;
+  span += _pepCalBack;
   var emptyRun = 0, emptyFrom = null;
 
   function flushEmpty(){
@@ -37893,22 +37901,29 @@ function _pepPanelCalendar(ps){
       continue;
     }
     h += flushEmpty();
+    var _wm = new Date(day.getTime() - ((day.getDay() + 6) % 7) * 86400000), _wk = _pepISO(_wm);
+    if(_wk !== _lastWk){
+      _lastWk = _wk; var _we = new Date(_wm.getTime() + 6 * 86400000);
+      h += "<div style=\"font-family:var(--font-d);font-size:10px;letter-spacing:3px;text-transform:uppercase;color:var(--text3);margin:14px 0 6px;\">Week of " + _wm.getDate() + " " + MON[_wm.getMonth()] + " \u2013 " + _we.getDate() + " " + MON[_we.getMonth()] + "</div>";
+    }
 
-    var isToday = iso === todayISO;
+    var isToday = iso === todayISO, isPast = iso < todayISO;
     var checked = (ps.checked && ps.checked[iso]) || [];
     h += "<div style=\"background:var(--bg2);border:1px solid " + (isToday ? "#7B68EE" : "var(--border)") + ";border-radius:var(--radius);padding:10px 14px;margin-bottom:8px;\">";
     h += "<div style=\"display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:6px;\">";
     h += "<div style=\"font-family:var(--font-d);font-size:11px;font-weight:900;letter-spacing:1px;text-transform:uppercase;color:" + (isToday ? "#7B68EE" : "var(--text2)") + ";\">" +
          (isToday ? "Today &middot; " : "") + _esc(DAYS[day.getDay()]) + "</div>";
-    h += "<div style=\"font-size:10px;color:var(--text3);flex-shrink:0;\">" + day.getDate() + " " + MON[day.getMonth()] + "</div>";
+    h += "<div style=\"display:flex;align-items:center;gap:8px;flex-shrink:0;\"><span style=\"font-size:10px;color:var(--text3);\">" + day.getDate() + " " + MON[day.getMonth()] + "</span>" +
+         (isPast ? "" : "<button onclick=\"event.stopPropagation();pepOpenChanges('" + iso + "');\" style=\"padding:4px 8px;background:none;border:1px solid #7B68EE;border-radius:var(--radius);color:#7B68EE;font-family:var(--font-d);font-size:9px;font-weight:900;letter-spacing:1px;text-transform:uppercase;\">Change</button>") + "</div>";
     h += "</div>";
 
     items.forEach(function(it){
       var done = checked.indexOf(it.id) >= 0;
       var skipped = _pepIsSkipped(ps, iso, it.id);
       h += "<div style=\"display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:3px 0;" + (done || skipped ? "opacity:0.5;" : "") + "\">";
-      h += "<div style=\"font-size:13px;color:var(--text);" + (skipped ? "text-decoration:line-through;" : "") + "min-width:0;\">" + _esc(it.name) +
-           (it.extra ? " <span style=\"font-size:9px;color:var(--text3);\">ADDED</span>" : "") + "</div>";
+      var _mark = done ? "<span style=\"color:#4CAF50;margin-right:6px;\">&#10003;</span>" : (skipped ? "" : (isPast ? "<span style=\"font-size:9px;color:var(--orange);margin-right:6px;letter-spacing:1px;\">MISSED</span>" : ""));
+      h += "<div style=\"font-size:13px;color:var(--text);" + (skipped ? "text-decoration:line-through;" : "") + "min-width:0;\">" + _mark + _esc(it.name) +
+           (it.extra ? " <span style=\"font-size:9px;color:var(--text3);\">ADDED</span>" : "") + (skipped ? " <span style=\"font-size:9px;color:var(--text3);\">SKIPPED</span>" : "") + "</div>";
       // The two numbers he actually needs: the dose, and what to draw.
       h += "<div style=\"text-align:right;flex-shrink:0;\">";
       h += "<span style=\"font-size:12px;color:var(--text2);\">" + _pepFmtDose(it.dose, it.doseUnit) + "</span>";

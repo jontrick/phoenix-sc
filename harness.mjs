@@ -343,7 +343,7 @@ hasNotCode("removeItem('phx_last_write_error');_phxOpenDiagnostic();",
 }
 
 
-has("var APP_VERSION='4.9.487'", 'version is 4.9.487');
+has("var APP_VERSION='4.9.488'", 'version is 4.9.488');
 
 // ── TRAINING — the conditioning screen reopens after iOS kills the app (v4.9.407) ─
 // Browser-proven: open Mon/Wed conditioning → hidden+pagehide → relaunch → #draft-cond back;
@@ -1730,12 +1730,13 @@ has('createSignedUrl',                         'PEP: private bucket read via sig
 // v4.9.353 — Jon, 31 Oct: "not very user friendly ... too complicated". The bar is now
 // TODAY · MY PEPTIDES · MORE. The five detail screens keep their KEYS (persisted tab and
 // every restore path) and are reached from MORE; tests/peptides.mjs proves each opens.
-[['today','TODAY'],['mine','MY PEPTIDES'],['more','MORE']].forEach(([k,lab]) => {
+// v4.9.488 — Jon, 1 Jan 2027 ("work like the training app"): the calendar (key `overview`) is on the bar.
+[['today','TODAY'],['overview','CALENDAR'],['mine','MY PEPTIDES'],['more','MORE']].forEach(([k,lab]) => {
   html.includes('{key:"' + k + '",label:"' + lab + '"}')
     ? ok('PEP: ' + lab + ' tab registered')
     : bad('PEP: ' + lab + ' tab missing from tab bar');
 });
-['overview','stock','adjust','order','bloods'].forEach((k) => {
+['stock','adjust','order','bloods'].forEach((k) => {
   html.includes('["' + k + '", ')
     ? ok('PEP: ' + k + ' reachable from MORE')
     : bad('PEP: ' + k + ' is no longer listed in MORE');

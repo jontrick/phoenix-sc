@@ -1,3 +1,7 @@
+> **v4.9.488 (2 Jan 2027, Training chat for Jon)** — the bar is TODAY · CALENDAR · MY PEPTIDES · MORE (CALENDAR = key
+> `overview`, so persisted tabs still resolve; it left `_PEP_MORE_KEYS`). `_pepPanelCalendar` now starts
+> `_pepCalBack` (7) days back with ✓ done / SKIPPED / MISSED, "Week of …" headers on each week's first dosing day,
+> "↑ Earlier" (+14 days), and a Change button on today and later (→ `pepOpenChanges(iso)`). Test drives the renderer.
 > **v4.9.487 (2 Jan 2027, Training chat for Jon)** — `pepOpenChanges(iso)`: Change / Ask screen (Today tile button +
 > portal TODAY button). Day chips (7 days); per due dose Skip / Move (sheet of free days) / Dose (this day or from now
 > on → `_pepAskNumber` DOM modal); Pause / Start today; Your changes with Undo. Ask Phoenix → `_pepAskPrompt`

@@ -6003,4 +6003,20 @@ const settle = () => new Promise(r => setTimeout(r, 0));
       assert.ok(app._pepSaveRequest(r.request)); assert.equal(app.pepGetState().requests.length, 1);
     } finally { app._pepToday = real; }
   });
+
+  test('CALENDAR: like the training calendar — last 7 days with done / skipped / missed, week headers, Change on today and later only', () => {
+    const real = app._pepToday;
+    try {
+      p4('2027-01-06');
+      const st = app.pepGetState();
+      st.checked = { '2027-01-05': ['bpc157'] }; st.skipped = { '2027-01-04': ['tb500'] }; app.pepSaveState(st);
+      const h = app._pepPanelCalendar(app.pepGetState());
+      assert.ok(h.includes('Week of 4 Jan \u2013 10 Jan') && h.includes('Week of 11 Jan \u2013 17 Jan'), 'week headers');
+      assert.ok(/&#10003;<\/span>BPC-157/.test(h), 'a done dose is ticked');
+      assert.ok(/TB-500 <span[^>]*>SKIPPED/.test(h), 'a skipped dose says so');
+      assert.ok(/MISSED<\/span>BPC-157/.test(h), 'a past dose neither done nor skipped is missed');
+      assert.ok(h.includes("pepOpenChanges('2027-01-06')") && h.includes("pepOpenChanges('2027-01-07')"), 'Change on today and later');
+      assert.ok(!h.includes("pepOpenChanges('2027-01-05')"), 'no Change on a past day');
+    } finally { app._pepToday = real; }
+  });
 }

@@ -86,7 +86,10 @@ Shipped: water out (`fbPushWater` from `nutAddWater` / `nutUndoLastWater` /
 
 ## PEPTIDES — 2027 restart + training-style app (Jon, 1 Jan 2027; built from the TRAINING chat, domain flagged)
 - [x] v4.9.485 Phase 4 restart from Mon 4 Jan = his Phase 3 doses re-dated; one-shot apply on his account.
-- [ ] Today card parity, Change / Ask box, calendar view, printable PDF — in progress, same chat. Owner: Training (for Jon).
+- [x] v4.9.486–488: peptide changes + exact undo, Change / Ask screen (Today tile + portal), CALENDAR on the tab bar
+      with done / skipped / missed. Printable protocol PDF delivered in chat (not in the repo).
+- [ ] Live Ask round-trip unproven on both Ask boxes (sandbox cannot reach the worker) — JON to try one on the phone.
+- [ ] Cosmetic, Training: the training calendar header still reads "BLAB CALENDAR"; session header "DRAFT WEEK n DAY n".
 - [ ] JON — Retatrutide restart dose after ~4 weeks off: his decision with whoever advises him; app holds the last
       recorded dose (10 mg) behind "Start today". NOT prescribed by any chat.
 

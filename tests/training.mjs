@@ -5693,7 +5693,11 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
     startDraft();
     // v4.9.480 (Jon, 1 Jan): the benchmark library moved Monday -> Wednesday; Monday is Zone 2 + mobility.
     const mon = (w) => app.blabGetSessionData(w, 3).conditioning.find((p) => p.kind === 'timed');
-    for (const w of [2, 14, 27, 40]) { const m = app.blabGetSessionData(w, 1); assert.ok(/^Recovery/.test(m.name) && !m.conditioning.some((p) => p.kind === 'timed'), 'Monday ' + w + ' is recovery, nothing timed'); }
+    // v4.9.481 (Jon, 1 Jan): Mon 11 Jan (week 2) is a WOD — first day back; every other Monday is recovery.
+    const m2 = app.blabGetSessionData(2, 1);
+    assert.ok(/^WOD/.test(m2.name) && m2.conditioning.find((p) => p.kind === 'timed').spec.id === 'wod-viking', 'Mon 11 Jan is the Viking WOD');
+    assert.equal(app._yearDayLabel(2, 1), 'WOD \u2014 First Day Back');
+    for (const w of [3, 14, 27, 40]) { const m = app.blabGetSessionData(w, 1); assert.ok(/^Recovery/.test(m.name) && !m.conditioning.some((p) => p.kind === 'timed'), 'Monday ' + w + ' is recovery, nothing timed'); }
     assert.deepEqual([2, 3, 4, 6, 7, 8].map((w) => mon(w).spec.id), ['titan-tartarus', 'draft-1515-bike', 'aerobic-bikerow', 'titan-tartarus', 'draft-1515-bike', 'aerobic-bikerow']);
     assert.equal(mon(2).spec.guided.entry.unit, 'time', 'Tartarus takes the monitor time per rep');
     assert.deepEqual([mon(3).spec.guided.blocks, mon(3).spec.guided.rounds, mon(7).spec.guided.rounds], [2, 8, 9], '15/15 climbs a round a block');

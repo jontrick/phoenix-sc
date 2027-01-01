@@ -3556,7 +3556,7 @@ var sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{
 });
 
 // ====== VERSION / CACHE BUST ======
-var APP_VERSION='4.9.480';
+var APP_VERSION='4.9.481';
 // v4.9.453 — Jon 1 Dec: "Need to fix the fact sonnet version retired". The model was hard-coded as
 // claude-sonnet-4-5 in 9 places (coach, core / WOD builders, peptide + nutrition helpers); it is now
 // one constant, so the next retirement is a one-line change. Calls go through the phoenix-coach
@@ -7943,6 +7943,7 @@ window._yearDayLabel = function(w, d){
   }
   if(P.ph === 0) return ['', 'Conditioning', 'Bench + Conditioning', 'Speed & Power', 'Squat + Conditioning', '', 'Press + Conditioning', 'Deadlift + Conditioning'][d] || '';
   if(P.ph === 5) return ({ 2: 'Easy Strength A', 4: 'Easy Strength B', 6: 'Easy Strength C' })[d] || '';
+  if(w === 2 && d === 1) return 'WOD \u2014 First Day Back';   // v4.9.481
   return _YEAR_DAY[d] || '';
 };
 window._yearWeekName = function(w){
@@ -8156,6 +8157,11 @@ window._yearSession = function(w, d, s){
     if(P.ph === 0){ var h15 = f1515(2, 8); return partsSess('Conditioning \u2014 15/15 Bike', 30, clean([
       part('Warm-up', '8 min easy bike or row, building the last 2 minutes.'),
       part('15/15 Bike', h15.note, h15), gtg])); }
+    // v4.9.481 (Jon, 1 Jan): Mon 11 Jan is the first day back — "want to start strong". A WOD, not recovery.
+    if(w === 2){ var VK = lib('wod-viking'); if(VK) return partsSess('WOD \u2014 ' + VK.name, 40, clean([
+      part('Warm-up', '8 min easy bike or row, then 2 light rounds: 5 DB snatch each arm, 10 wall balls, 10 air squats.'),
+      part(VK.name, (VK.movements || []).map(function(m){ return m.name + (m.detail ? ' \u2014 ' + m.detail : (m.reps ? ' ' + m.reps : '')); }).join('. '), VK),
+      part('Cool-down \u2014 10 min', '10 min easy bike, then stretch hips and shoulders.')])); }
     return partsSess('Recovery \u2014 Zone 2 + Mobility', 40, [zone2,
       part('Mobility \u2014 10 min', 'Hips, ankles, t-spine, pecs. Slow, nothing forced.'), gtg]);
   }

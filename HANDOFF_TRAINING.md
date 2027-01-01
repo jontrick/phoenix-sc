@@ -854,3 +854,7 @@ Spec: Claude Doc "Jon — 2027 Training Year (Strength + Shred)" (claude.ai/arti
 - Sun opens with Box Jump (odd weeks) / Broad Jump (even) 4 sets + Med Ball Scoop Toss 3x3 (not deload/singles/taper).
   Hang clean, KB swing, slams, 6 s bike sprints from the old Wednesday are archived.
 - Labels: 1 Recovery, 3 Conditioning (nutrition test strings updated again — Training, strings only).
+
+### v4.9.481 — Mon 11 Jan is a WOD (Jon, 1 Jan 2027)
+- Week 2 Monday only: warm-up + Viking (5 rounds AFAP: DB snatch, wall ball, air squat) + 10 min cool-down;
+  label "WOD — First Day Back". Every other Monday stays recovery. Friday 15 Jan stays rest.

@@ -883,3 +883,19 @@ Spec: Claude Doc "Jon — 2027 Training Year (Strength + Shred)" (claude.ai/arti
   with its load ("A: 8 @ 40 kg each").
 - Noticed, not fixed: the session header still reads "DRAFT WEEK 2 DAY 2"; the plan menu still says "switch back to
   BLAB" (logged 1 Jan). Both cosmetic.
+
+### v4.9.484 — Ask Phoenix (Jon, 1 Jan 2027)
+- Top of the Change session screen: a text box → `_yearAskPrompt` (session, next 14 sessions by date, every
+  exercise's alternatives WITH the prescribed loads, his maxes, last logged sets, library WOD ids, the rules, the
+  change schema) → phoenix-coach worker (`PHX_AI_MODEL`) → JSON `{reply, changes, request}`.
+- `_yearAskToMods` is the gate: known op only; target must exist in that session; a `date` must be a calendar session;
+  `alt` must be on that exercise's list (and takes the list's load); custom loads 0–400 kg, sets 1–10, reps ≤ 100;
+  banned names (rings, dead bug, wide grip) refused; WOD must be in `PHX_LIB.WOD`. Max 8 changes. Preview shows
+  what is kept and what was left out and why; nothing is stored until he taps Apply.
+- Non-plan asks → `s.draft.requests` (synced) — "N requests saved for your next build session · Copy them".
+- The swap sheet ends with "Something else…" → pre-fills the Ask box.
+- Bug caught on the way: `PHX_LIB` is grouped (`PHX_LIB.WOD`), not an array — the WOD picker would have thrown.
+  One helper `_yearWodChoices()` now, test-guarded.
+- Verified in the browser with the worker STUBBED (this sandbox cannot reach workers.dev): prompt sent with the
+  right model and session, preview, Apply, change stored with src 'ask'. **The live Claude round-trip is unproven
+  until Jon asks something on his phone.**

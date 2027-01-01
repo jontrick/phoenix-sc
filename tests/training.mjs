@@ -5785,6 +5785,7 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
     const x = app.blabGetSessionData(3, 1);
     assert.ok(/^WOD/.test(x.name) && x.conditioning.some((p) => p.spec && p.spec.id === 'wod-viking'));
     assert.equal(app._yearDayLabel(3, 1), 'WOD \u2014 Viking');
+    assert.ok(app._yearWodChoices().length >= 10 && app._yearWodChoices().some((L) => L.id === 'wod-viking'), 'the WOD picker has the library');
     assert.ok(app.yearUndoMod(r.id));
     assert.ok(/^Recovery/.test(app.blabGetSessionData(3, 1).name));
     assert.equal(app._yearDayLabel(3, 1), 'Recovery');
@@ -5828,6 +5829,33 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
     // choosing it stores exactly that change, and the session shows the same load the list promised
     assert.ok(app.yearAddMod({ w: 2, d: 2, op: 'swap', target: 'Pendlay Row', to: cs.to }).ok);
     assert.equal(ex(2, 2, 'Chest-Supported DB Row').movements.find((m) => m.name === 'Chest-Supported DB Row').reps, '8 @ 37.5 kg each');
+  });
+  test('ASK: the prompt carries the session, his alternatives with loads, his maxes, the rules and the change types', () => {
+    startDraft();
+    const pr = app._yearAskPrompt('no pendlay row today', 2, 2);
+    for (const k of ['Upper \u2014 Heavy', 'Pendlay Row -> ', 'Chest-Supported DB Row (4 \u00d7 8 @ 37.5 kg each', 'bench 125', 'no rings, never prescribe Dead Bug', '"op":"wod"', 'wod-viking = Viking', 'HIS REQUEST: no pendlay row today'])
+      assert.ok(pr.includes(k), 'missing: ' + k);
+  });
+  test('ASK: a proposal is kept only where it passes the same checks as the buttons', () => {
+    startDraft();
+    const d2 = app.yearSchedule().sessions.find((e) => e.blabWeek === 2 && e.blabDay === 4).scheduledDate;
+    const r = app._yearAskToMods({ reply: 'Lunges instead, and a WOD Monday.', request: 'Show my bodyweight trend on Today',
+      changes: [
+        { op: 'swap', target: 'Barbell Hip Thrust', alt: 'Walking Lunge', scope: 'once' },
+        { op: 'swap', date: d2, target: 'Romanian Deadlift', to: { name: 'Good Morning', sets: 3, reps: 8, kg: 'auto', hint: { lift: 'squat', f: 0.35 } }, scope: 'on' },
+        { op: 'edit', target: 'Back Squat', to: { kg: 9999 } },
+        { op: 'swap', target: 'Copenhagen Plank', to: { name: 'Ring Dips', reps: 10 } },
+        { op: 'remove', target: 'Bench Press' },
+        { op: 'drop_table', target: 'x' },
+        { op: 'wod', date: '2027-01-11', to: { id: 'wod-nope' } } ] }, 2, 4);
+    assert.deepEqual(r.ok.map((m) => [m.op, m.target, m.scope, m.d]), [['swap', 'Barbell Hip Thrust', 'once', 4], ['swap', 'Romanian Deadlift', 'on', 4]]);
+    assert.ok(/@ \d/.test(r.ok[0].line), 'the listed alternative carries its prescribed load');
+    assert.equal(r.dropped.length, 5);
+    assert.equal(r.request, 'Show my bodyweight trend on Today');
+    r.ok.forEach((m) => assert.ok(app.yearAddMod(m).ok));
+    assert.ok(ex(2, 4, 'Walking Lunge') && ex(3, 4, 'Good Morning') && !ex(3, 4, 'Walking Lunge'));
+    assert.ok(app._yearSaveRequest(r.request, 2, 4));
+    assert.equal(read(KEY).draft.requests[0].text, 'Show my bodyweight trend on Today');
   });
   test('YEAR SWITCH: Jon onto the year — finished old sessions archived, the 2027 calendar written, maxes kept, once', () => {
     const JON = 'df7fc046-0dd6-4416-b0ce-44b55fa2fb8e', JK = 'blab_v1_' + JON;

@@ -343,7 +343,7 @@ hasNotCode("removeItem('phx_last_write_error');_phxOpenDiagnostic();",
 }
 
 
-has("var APP_VERSION='4.9.483'", 'version is 4.9.483');
+has("var APP_VERSION='4.9.484'", 'version is 4.9.484');
 
 // ── TRAINING — the conditioning screen reopens after iOS kills the app (v4.9.407) ─
 // Browser-proven: open Mon/Wed conditioning → hidden+pagehide → relaunch → #draft-cond back;
@@ -2537,7 +2537,7 @@ has('window.blabTrainingStateOn = function',        'CONTRACT: question-shaped s
   // blabCalMarkCompleted, which had only ever stamped BLAB sessions.
   // v4.9.341: +2 — draftStart and draftReturnToBlab (Training) swap the calendar's
   // BLAB sessions for Draft's and back.
-  const MINE = 29;   // v4.9.483: +1, _yearDateOf; v4.9.479: +1, _yearReconcileDays; v4.9.478: -1, draftReturnToBlab archived; v4.9.477: -11, the 2026 one-off seeds and calf / push-tests archived; v4.9.476: +1 _year2027Start; v4.9.474: +1 _draftHybrid1229; v4.9.469: +1 _draftHybrid1222; v4.9.462: +1 _draftWeek1214; v4.9.460: +1 _draftRamp1202; v4.9.378: +1 draftReconcileCustoms; v4.9.382: +1 _draftRepairSat7; v4.9.390: +1 _draftReschedule1109; v4.9.439: +1 draftCarryTargets; v4.9.448: +3 draftPushTestsPlan / draftPushTests / _draftPush1124; v4.9.449: +1 _draftCalWeekNow; v4.9.450: +1 draftUpcomingExerciseNames (Training)
+  const MINE = 31;   // v4.9.484: +2, _yearUpcoming + _yearAskToMods; v4.9.483: +1, _yearDateOf; v4.9.479: +1, _yearReconcileDays; v4.9.478: -1, draftReturnToBlab archived; v4.9.477: -11, the 2026 one-off seeds and calf / push-tests archived; v4.9.476: +1 _year2027Start; v4.9.474: +1 _draftHybrid1229; v4.9.469: +1 _draftHybrid1222; v4.9.462: +1 _draftWeek1214; v4.9.460: +1 _draftRamp1202; v4.9.378: +1 draftReconcileCustoms; v4.9.382: +1 _draftRepairSat7; v4.9.390: +1 _draftReschedule1109; v4.9.439: +1 draftCarryTargets; v4.9.448: +3 draftPushTestsPlan / draftPushTests / _draftPush1124; v4.9.449: +1 _draftCalWeekNow; v4.9.450: +1 draftUpcomingExerciseNames (Training)
   if (n === MINE) ok('CONTRACT: blabCalGet has only its ' + MINE + ' Training call sites');
   else bad(`CONTRACT: blabCalGet is invoked ${n}× in code, expected ${MINE} (all Training's). ` +
            `If you added one, update the count. If a peer added one, that is my internal storage ` +

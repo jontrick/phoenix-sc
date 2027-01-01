@@ -828,7 +828,11 @@ than the exercise (#2), one PB slot for every circuit (#3), and the same shape a
 - **Training — next block: build the 15/15 starting point into the programme / Adjust Plan** (2 Dec). Jon could
   not finish 2 × 12 at his conditioning level; v4.9.460 ramps him 2 × 8, +1 a week, via `s.draft.ramp1515`, set
   for him only. A new user at the same level would hit the same wall. Owner: Training. Date: ???
-- **Training — "ask the app" plan changes (6 Dec).** Jon: "can I get it so can make this request in app and it
+- **DONE v4.9.482–484 (1 Jan 2027): "ask the app" plan changes** — change store, alternatives with loads,
+  Change session screen, Ask Phoenix. OPEN: live Claude round-trip unproven (sandbox cannot reach the worker) —
+  JON to confirm one Ask on the phone. Requests saved in-app (`s.draft.requests`) are only visible to a build chat
+  when Jon copies them in (Supabase connector is on an account with no projects). Owner: Training.
+- **(superseded by the line above) Training — "ask the app" plan changes (6 Dec).** Jon: "can I get it so can make this request in app and it
   works??" Today's answer is the Adjust Plan controls (custom injury / avoid movements / push tests / move).
   The real ask is free text ("no wide grip today") → AI maps it to those same controls, shows the change, he
   confirms. Needs: a closed action list the AI may call, a preview, undo. Commercially important. Owner:

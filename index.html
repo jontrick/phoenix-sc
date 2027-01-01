@@ -3556,7 +3556,7 @@ var sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{
 });
 
 // ====== VERSION / CACHE BUST ======
-var APP_VERSION='4.9.483';
+var APP_VERSION='4.9.484';
 // v4.9.453 — Jon 1 Dec: "Need to fix the fact sonnet version retired". The model was hard-coded as
 // claude-sonnet-4-5 in 9 places (coach, core / WOD builders, peptide + nutrition helpers); it is now
 // one constant, so the next retirement is a one-line change. Calls go through the phoenix-coach
@@ -8015,6 +8015,8 @@ window.yearAlternatives = function(name, w, d, s){
     return { name: o.name, line: line, to: to };
   });
 };
+// v4.9.484 — the library WODs a session can become (PHX_LIB is grouped: PHX_LIB.WOD).
+window._yearWodChoices = function(){ return ((typeof PHX_LIB !== 'undefined' && PHX_LIB.WOD) || []).filter(function(L){ return L && !L.hidden && L.id; }); };
 function _yearEsc(t){ return String(t == null ? '' : t).replace(/[&<>"]/g, function(c){ return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]; }); }
 function _yearDateOf(w, d){ var e = ((window.blabCalGet() || {}).sessions || []).filter(function(x){ return x && x.blabWeek === w && x.blabDay === d; })[0]; return e ? e.scheduledDate : ''; }
 function _yearNiceDate(iso){ if(!iso) return ''; var t = new Date(iso + 'T12:00:00'); return ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][t.getDay()] + ' ' + t.getDate() + ' ' + ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][t.getMonth()]; }
@@ -8087,15 +8089,181 @@ window.yearOpenChanges = function(w, d){
     if(k === 'swap'){
       var alts = window.yearAlternatives(n, w, d);
       _phxOpenBottomSheet({ title: 'Swap ' + n + ' \u00b7 loads from your training data', subtitle: 'Pick the replacement',
-        options: alts.map(function(a, i){ return { value: i, label: _yearEsc(a.name), sub: _yearEsc(a.line) }; }),
-        onSelect: function(i){ var a = alts[i]; scopeThen(a.name + ' for ' + n, function(v){ return { w: w, d: d, op: 'swap', target: n, scope: v, label: label, to: a.to }; }); } });
+        options: alts.map(function(a, i){ return { value: i, label: _yearEsc(a.name), sub: _yearEsc(a.line) }; }).concat([{ value: 'ask', label: 'Something else\u2026', sub: 'Ask Phoenix for a different swap' }]),
+        onSelect: function(i){
+          if(i === 'ask'){ var q = document.getElementById('phx-yc-q'); if(q){ q.value = 'Swap ' + n + ' for '; q.focus(); q.scrollIntoView(); } return; }
+          var a = alts[i]; scopeThen(a.name + ' for ' + n, function(v){ return { w: w, d: d, op: 'swap', target: n, scope: v, label: label, to: a.to }; }); } });
       return;
     }
     if(k === 'wod'){
-      var lib = (typeof PHX_LIB !== 'undefined' ? PHX_LIB : []).filter(function(L){ return L && L.cat === 'WOD' && !L.hidden; });
+      var lib = window._yearWodChoices();
       _phxOpenBottomSheet({ title: 'Make it a WOD', subtitle: label + ' only',
         options: lib.map(function(L){ return { value: L.id, label: _yearEsc(L.name), sub: _yearEsc(L.format || '') }; }),
         onSelect: function(id){ var r = window.yearAddMod({ w: w, d: d, op: 'wod', to: { id: id }, label: label }); if(!r.ok) window._yearSay(r.problem); refresh(); } });
+    }
+  };
+};
+// ═══ v4.9.484 — ASK PHOENIX. Free text → Claude (through the phoenix-coach worker) → a PROPOSAL in the closed
+// change list → a preview he confirms → yearAddMod. Claude never writes to anything: it returns JSON, and
+// _yearAskToMods keeps only changes that pass the same checks as the buttons (known op, exercise in that
+// session, sane numbers, no banned movements, WOD in the library). Anything that is not a plan change is
+// saved to s.draft.requests for the next build session.
+var YEAR_BANNED = /\bring(s)?\b|dead ?bug|wide[- ]grip/i;
+function _yearUpcoming(w, d){
+  var cal = (window.blabCalGet() || {}).sessions || [], iso = _yearDateOf(w, d), out = [];
+  cal.filter(function(e){ return e && e.blabWeek && e.scheduledDate >= (iso || '') && e.status !== 'completed'; })
+     .sort(function(a, b){ return a.scheduledDate < b.scheduledDate ? -1 : 1; }).slice(0, 14)
+     .forEach(function(e){ var x = window.blabGetSessionData(e.blabWeek, e.blabDay); if(x) out.push({ date: e.scheduledDate, w: e.blabWeek, d: e.blabDay, name: x.name }); });
+  return out;
+}
+function _yearExLines(x){
+  return (x.exercises || []).map(function(e){
+    if(e.movements && e.movements.length) return '- superset: ' + e.movements.map(function(m){ return m.name + ' ' + m.reps; }).join(' + ') + ' x ' + e.sets + ' rounds';
+    if(Array.isArray(e.sets)) return '- ' + e.name + ': ' + e.sets.map(function(z){ return (z.reps || '') + (z.amrap ? '+' : '') + '@' + (z.kg || '') + 'kg'; }).join(', ');
+    return '- ' + e.name + ': ' + (e.sets || '') + ' x ' + (e.reps == null ? '' : e.reps);
+  }).join('\n');
+}
+window._yearAskPrompt = function(text, w, d){
+  var s = window.blabGetState(), x = window.blabGetSessionData(w, d) || { exercises: [] }, R = (s && s.records) || {};
+  var names = [];
+  (x.exercises || []).forEach(function(e){ if(e.movements && e.movements.length) e.movements.forEach(function(m){ names.push(m.name); }); else names.push(e.name); });
+  var alts = names.map(function(n){
+    var a = window.yearAlternatives(n, w, d, s);
+    return a.length ? n + ' -> ' + a.map(function(z){ return z.name + ' (' + z.line + ')'; }).join('; ') : '';
+  }).filter(Boolean).join('\n');
+  var hist = names.map(function(n){ var b = R[n + '_setlog']; return b && b.sets && b.sets.length ? n + ': ' + b.date + ' ' + b.sets.map(function(z){ return z.wt + 'x' + z.reps; }).join(', ') : ''; }).filter(Boolean).join('\n');
+  var maxes = ['bench', 'squat', 'deadlift', 'clean', 'press'].map(function(l){ var m = _draftMax(s, l); return l + ' ' + (m.kg || '?') + (m.est ? ' (estimate)' : ''); }).join(', ');
+  var wods = window._yearWodChoices().map(function(L){ return L.id + ' = ' + L.name; }).join(', ');
+  var up = _yearUpcoming(w, d).map(function(u){ return u.date + ' ' + _yearNiceDate(u.date) + ': ' + u.name; }).join('\n');
+  return 'You are the coach inside the Phoenix training app. The athlete typed a request. Turn it into changes to his plan using ONLY the change types below, or save it as a request for the developer if it is not a change to a session.\n\n' +
+    'SESSION BEING CHANGED: ' + x.name + ' on ' + (_yearDateOf(w, d) || '?') + '\n' + _yearExLines(x) + '\n\n' +
+    'UPCOMING SESSIONS (you may target one of these by date):\n' + up + '\n\n' +
+    'SET LIST OF ALTERNATIVES (with the loads the app prescribes from his data):\n' + alts + '\n\n' +
+    'HIS MAXES: ' + maxes + '\nHIS LAST LOGGED SETS:\n' + (hist || 'none') + '\n\n' +
+    'LIBRARY WODS (id = name): ' + wods + '\n\n' +
+    'RULES: no rings, never prescribe Dead Bug, no wide-grip pressing. Dips are fine. Pull-ups are always a set number of reps. Sandbag 25 kg, farmers DBs 30 kg each, KB 24 kg. Gym only.\n\n' +
+    'CHANGE TYPES (JSON):\n' +
+    '{"op":"swap","date":"YYYY-MM-DD","target":"<exact exercise name in that session>","alt":"<name from the alternatives list>","scope":"once|on"}\n' +
+    '{"op":"swap","date":"...","target":"...","to":{"name":"<other exercise>","sets":3,"reps":10,"kg":<number or "auto">,"each":true|false,"bodyweight":true|false,"hint":{"lift":"bench|squat|deadlift|clean|press","f":<fraction of that max for 8 reps>}},"scope":"once|on"}\n' +
+    '{"op":"edit","date":"...","target":"...","to":{"sets":4,"reps":8,"kg":60,"rest":90},"scope":"once|on"}  (only the fields that change)\n' +
+    '{"op":"remove","date":"...","target":"...","scope":"once|on"}\n' +
+    '{"op":"add","date":"...","to":{"name":"...","sets":3,"reps":8,"kg":<number or "auto">,"hint":{...}},"scope":"once|on"}  (on = every session on that weekday from then)\n' +
+    '{"op":"wod","date":"...","to":{"id":"<library WOD id>"}}\n\n' +
+    'Prefer an alternative from the list (the app works out its load). If you prescribe a load yourself, base it on his maxes and last logged sets. scope "on" only when he says from now on / going forward / always.\n\n' +
+    'Reply with ONLY this JSON: {"reply":"<one or two plain sentences to him>","changes":[...],"request":"<text for the developer, or null>"}\n\n' +
+    'HIS REQUEST: ' + String(text).slice(0, 600);
+};
+// Validate Claude's proposal into yearAddMod-ready changes. Returns { ok:[mods], dropped:[reasons], reply, request }.
+window._yearAskToMods = function(resp, w, d){
+  var out = { ok: [], dropped: [], reply: '', request: null };
+  if(!resp || typeof resp !== 'object') { out.dropped.push('No answer I could read.'); return out; }
+  out.reply = String(resp.reply || '').slice(0, 400);
+  if(resp.request && String(resp.request).trim() && String(resp.request) !== 'null') out.request = String(resp.request).slice(0, 600);
+  var cal = (window.blabCalGet() || {}).sessions || [];
+  (Array.isArray(resp.changes) ? resp.changes : []).slice(0, 8).forEach(function(c){
+    if(!c || YEAR_MOD_OPS.indexOf(c.op) < 0){ out.dropped.push('Unknown change type.'); return; }
+    var ww = w, dd = d;
+    if(c.date){
+      var e = cal.filter(function(z){ return z && z.blabWeek && z.scheduledDate === String(c.date); })[0];
+      if(!e){ out.dropped.push('No session on ' + c.date + '.'); return; }
+      ww = e.blabWeek; dd = e.blabDay;
+    }
+    var x = window.blabGetSessionData(ww, dd); if(!x){ out.dropped.push('No session that day.'); return; }
+    var names = [];
+    (x.exercises || []).forEach(function(e2){ names.push(e2.name); (e2.movements || []).forEach(function(m){ names.push(m.name); }); });
+    var m = { w: ww, d: dd, op: c.op, scope: c.scope === 'on' ? 'on' : 'once', label: _yearNiceDate(_yearDateOf(ww, dd)), src: 'ask', why: out.reply };
+    if(c.op !== 'add' && c.op !== 'wod'){
+      if(names.indexOf(c.target) < 0){ out.dropped.push('"' + c.target + '" is not in that session.'); return; }
+      m.target = c.target;
+    }
+    if(c.op === 'wod'){
+      if(!(window.phxSessionById && window.phxSessionById(c.to && c.to.id))){ out.dropped.push('That WOD is not in the library.'); return; }
+      m.to = { id: c.to.id }; m.scope = 'once';
+    } else if(c.op === 'swap' && c.alt){
+      var a = window.yearAlternatives(c.target, ww, dd).filter(function(z){ return z.name === c.alt; })[0];
+      if(!a){ out.dropped.push(c.alt + ' is not on the list for ' + c.target + '.'); return; }
+      m.to = a.to; m.line = a.line;
+    } else if(c.op === 'swap' || c.op === 'add' || c.op === 'edit'){
+      var t = c.to || {}, to = {};
+      if(c.op !== 'edit'){
+        to.name = String(t.name || '').trim().slice(0, 60);
+        if(!to.name || YEAR_BANNED.test(to.name)){ out.dropped.push((to.name || 'That') + ' is not allowed.'); return; }
+        to.bodyweight = !!t.bodyweight; to.each = !!t.each; to.note = String(t.note || '').slice(0, 160);
+      }
+      if(t.sets != null){ var st = parseInt(t.sets, 10); if(!(st >= 1 && st <= 10)){ out.dropped.push('Sets out of range.'); return; } to.sets = st; }
+      if(t.reps != null){ var rp = String(t.reps).slice(0, 24); if(!_yearRepsOf(rp) || _yearRepsOf(rp) > 100){ out.dropped.push('Reps out of range.'); return; } to.reps = /^\d+$/.test(rp) ? parseInt(rp, 10) : rp; }
+      if(t.rest != null){ var rs = parseInt(t.rest, 10); if(rs >= 15 && rs <= 600) to.rest = rs; }
+      if(t.kg === 'auto'){ to.kg = 'auto'; if(t.hint && /^(bench|squat|deadlift|clean|press)$/.test(t.hint.lift) && t.hint.f > 0 && t.hint.f < 1.5) to.hint = { lift: t.hint.lift, f: +t.hint.f }; }
+      else if(t.kg != null && !to.bodyweight){ var k = parseFloat(t.kg); if(!(k > 0 && k <= 400)){ out.dropped.push('Load out of range.'); return; } to.kg = _draftR25(k); }
+      if(c.op !== 'edit' && to.reps == null){ out.dropped.push('How many reps?'); return; }
+      if(c.op === 'edit' && !Object.keys(to).length){ out.dropped.push('Nothing to change.'); return; }
+      m.to = to;
+    } else m.to = {};
+    out.ok.push(m);
+  });
+  return out;
+};
+window._yearSaveRequest = function(text, w, d){
+  var s = window.blabGetState(); if(!s || !s.draft || !text) return false;
+  s.draft.requests = (Array.isArray(s.draft.requests) ? s.draft.requests : []).concat([{ at: new Date().toISOString(), text: String(text).slice(0, 600), w: w, d: d }]);
+  window.blabSaveState(s); return true;
+};
+function _yearAskCall(prompt){
+  return fetch('https://phoenix-coach.jon-d87.workers.dev', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ model: PHX_AI_MODEL, max_tokens: 1200, messages: [{ role: 'user', content: prompt }] }) })
+  .then(function(res){ if(!res.ok) throw new Error('Coach error ' + res.status); return res.json(); })
+  .then(function(data){ var t = (data.content && data.content[0] && data.content[0].text) || ''; var j = t.match(/\{[\s\S]*\}/); if(!j) throw new Error('No JSON in the answer'); return JSON.parse(j[0]); });
+}
+// The Ask box at the top of the change screen, and the preview he confirms.
+window._yearMountAsk = function(w, d){
+  var box = document.getElementById('phx-yc-ask'); if(!box) return;
+  var s = window.blabGetState(), reqs = (s && s.draft && Array.isArray(s.draft.requests)) ? s.draft.requests : [];
+  box.innerHTML = '<div style="padding:14px;border-bottom:1px solid var(--border);">' +
+    '<div style="font-family:var(--font-d);font-size:10px;letter-spacing:3px;text-transform:uppercase;color:var(--gold);margin-bottom:8px;">Ask Phoenix</div>' +
+    '<textarea id="phx-yc-q" rows="2" placeholder="e.g. no barbell hip thrust today, do walking lunges" style="width:100%;box-sizing:border-box;background:var(--bg3);border:1px solid var(--border2);border-radius:var(--radius);color:var(--text);padding:10px;font-size:15px;font-family:inherit;resize:vertical;"></textarea>' +
+    '<button data-ya="ask" style="width:100%;margin-top:8px;padding:12px;background:var(--gold);color:#000;border:none;border-radius:var(--radius);font-family:var(--font-d);font-weight:900;font-size:13px;letter-spacing:2px;text-transform:uppercase;">Ask</button>' +
+    '<div id="phx-yc-out"></div>' +
+    (reqs.length ? '<div style="margin-top:10px;font-size:12px;color:var(--text3);">' + reqs.length + ' request' + (reqs.length === 1 ? '' : 's') + ' saved for your next build session. <span data-ya="copy" style="color:var(--gold);text-decoration:underline;">Copy them</span></div>' : '') +
+    '</div>';
+  var out = document.getElementById('phx-yc-out'), pending = null;
+  box.onclick = function(ev){
+    var b = ev.target.closest ? ev.target.closest('[data-ya]') : null; if(!b) return;
+    var k = b.getAttribute('data-ya');
+    if(k === 'copy'){
+      var txt = reqs.map(function(r){ return '- ' + r.at.slice(0, 10) + ': ' + r.text; }).join('\n');
+      try { navigator.clipboard.writeText('Phoenix requests:\n' + txt).then(function(){ window._yearSay('Copied. Paste them into your next build chat.'); }); } catch(_e){ window._yearSay(txt); }
+      return;
+    }
+    if(k === 'ask'){
+      var q = String((document.getElementById('phx-yc-q') || {}).value || '').trim();
+      if(!q){ window._yearSay('Type what you want changed.'); return; }
+      b.disabled = true; b.textContent = 'Thinking\u2026';
+      _yearAskCall(window._yearAskPrompt(q, w, d)).then(function(resp){
+        pending = window._yearAskToMods(resp, w, d);
+        pending.q = q;
+        var h = '<div style="margin-top:12px;background:var(--bg2);border:1px solid var(--border);border-left:3px solid var(--gold);border-radius:var(--radius);padding:12px;">' +
+          (pending.reply ? '<div style="font-size:14px;color:var(--text);line-height:1.5;margin-bottom:8px;">' + _yearEsc(pending.reply) + '</div>' : '') +
+          pending.ok.map(function(m){ return '<div style="font-size:13px;color:var(--text2);padding:4px 0;">\u2022 ' + _yearEsc(_yearModLine(m)) + (m.line ? ' \u2014 ' + _yearEsc(m.line) : (m.to && m.to.kg && m.to.kg !== 'auto' ? ' \u2014 ' + _yearEsc(m.to.kg) + ' kg' : '')) + '</div>'; }).join('') +
+          pending.dropped.map(function(r){ return '<div style="font-size:12px;color:var(--orange);padding:2px 0;">Left out: ' + _yearEsc(r) + '</div>'; }).join('') +
+          (pending.request ? '<div style="font-size:12px;color:var(--text3);padding:4px 0;">Not a plan change, saved for your next build session: ' + _yearEsc(pending.request) + '</div>' : '') +
+          (pending.ok.length ? '<div style="display:flex;gap:8px;margin-top:10px;"><button data-ya="apply" style="flex:2;padding:11px;background:var(--gold);color:#000;border:none;border-radius:var(--radius);font-family:var(--font-d);font-weight:900;font-size:12px;letter-spacing:2px;text-transform:uppercase;">Apply</button>' +
+            '<button data-ya="cancel" style="flex:1;padding:11px;background:transparent;color:var(--text2);border:1px solid var(--border2);border-radius:var(--radius);font-family:var(--font-d);font-size:12px;letter-spacing:2px;text-transform:uppercase;">Cancel</button></div>' : '') +
+          '</div>';
+        out.innerHTML = h;
+        if(pending.request) window._yearSaveRequest(pending.request, w, d);
+      }).catch(function(err){
+        out.innerHTML = '<div style="margin-top:10px;font-size:13px;color:var(--orange);">Could not reach the coach (' + _yearEsc(err && err.message) + '). Use Swap below, or try again.</div>';
+      }).then(function(){ b.disabled = false; b.textContent = 'Ask'; });
+      return;
+    }
+    if(k === 'cancel'){ pending = null; out.innerHTML = ''; return; }
+    if(k === 'apply' && pending){
+      var bad = [];
+      pending.ok.forEach(function(m){ var r = window.yearAddMod(m); if(!r.ok) bad.push(r.problem); });
+      pending = null;
+      if(bad.length) window._yearSay(bad.join(' '));
+      window.yearOpenChanges(w, d);
+      if(typeof renderTodayScreen === 'function') try { renderTodayScreen(); } catch(_e){}
     }
   };
 };

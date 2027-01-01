@@ -3556,7 +3556,7 @@ var sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{
 });
 
 // ====== VERSION / CACHE BUST ======
-var APP_VERSION='4.9.485';
+var APP_VERSION='4.9.486';
 // v4.9.453 — Jon 1 Dec: "Need to fix the fact sonnet version retired". The model was hard-coded as
 // claude-sonnet-4-5 in 9 places (coach, core / WOD builders, peptide + nutrition helpers); it is now
 // one constant, so the next retirement is a one-line change. Calls go through the phoenix-coach
@@ -34575,6 +34575,137 @@ function pepSaveBlock(def){
   if(typeof pepRenderTodayTile === "function") pepRenderTodayTile();
   return {ok:true, id:id};
 }
+// ═══ v4.9.486 — PEPTIDE CHANGES, the same shape as the training plan's (Jon, 1 Jan 2027: "get the app to work
+// like the training app so its more intuitive"). A closed list of changes, each built ONLY from mechanisms the
+// portal already has, so every invariant in HANDOFF_PEPTIDES section 3 still holds (stock moves on a make-up
+// only; ticks draw from the open vial only):
+//   skip      {compoundId, date}            — ps.skipped, exactly as the SKIP button (pepSkipDose)
+//   dose_day  {compoundId, date, dose}      — a one-day block: due that day at that dose (also "add a day")
+//   move      {compoundId, date, to}        — skip on `date` + a one-day block on `to` at the planned dose
+//   dose_on   {compoundId, date, dose}      — a doseSteps step from that day; later planned steps are set aside
+//   pause     {compoundId}                  — awaitingStart, as a phase pause; Start today resumes it
+//   start     {compoundId}                  — pepStartToday
+// Every change is logged in ps.changes with exactly what it touched, so Undo reverses THAT and nothing else
+// (never a whole-stack restore, which would rewind openUsedAmt past ticks made since).
+// Dose guard: a change may not take a dose below a quarter or above double its planned amount on that day.
+var PEP_CHANGE_OPS = ["skip", "dose_day", "move", "dose_on", "pause", "start"];
+function _pepChgDayNum(st, iso){ return st && st.startDate ? Math.round((new Date(iso + "T12:00:00") - new Date(st.startDate + "T12:00:00")) / 86400000) : -1; }
+// The dose planned for a compound on a date (null if not due).
+function _pepPlannedOn(ps, compoundId, iso){
+  var i = _pepStackIndex(ps, compoundId); if(i < 0) return null;
+  var st = ps.stacks[i], c = _pepCompound(compoundId);
+  var dn = _pepStackDueOn(st, c, new Date(iso + "T12:00:00"));
+  if(dn === null) return null;
+  var d = _pepDoseOn(st, c, dn);
+  return (d && d.dose !== undefined) ? parseFloat(d.dose) : parseFloat(d);
+}
+function _pepChgBlockFront(ps, id){
+  (ps.stacks || []).forEach(function(st){
+    if(!Array.isArray(st.blocks)) return;
+    var k = -1; st.blocks.forEach(function(b, j){ if(b && b.id === id) k = j; });
+    if(k > 0){ var b = st.blocks.splice(k, 1)[0]; st.blocks.unshift(b); }
+  });
+}
+function _pepChgDropBlock(ps, id){
+  (ps.stacks || []).forEach(function(st){ if(Array.isArray(st.blocks)) st.blocks = st.blocks.filter(function(b){ return b && b.id !== id; }); });
+  ps.blockMeta = (ps.blockMeta || []).filter(function(m){ return m && m.id !== id; });
+}
+function _pepChgDoseOK(ps, compoundId, iso, dose){
+  var st = ps.stacks[_pepStackIndex(ps, compoundId)], c = _pepCompound(compoundId);
+  var ref = _pepPlannedOn(ps, compoundId, iso);
+  if(!(ref > 0)){ var f = _pepDoseOn(st, c, Math.max(0, _pepChgDayNum(st, iso))); ref = parseFloat(f && f.dose !== undefined ? f.dose : f) || parseFloat(st.dose); }
+  if(!(dose > 0)) return "Enter a dose.";
+  if(ref > 0 && (dose > ref * 2 || dose < ref / 4)) return "That is more than double or under a quarter of the planned " + ref + " " + ((c && c.doseUnit) || "") + " - change it in MY PEPTIDES if you mean it.";
+  return null;
+}
+// Check a change without making it. Returns null, or the problem in plain words.
+function pepChangeProblem(ch){
+  var ps = pepGetState();
+  if(!ch || PEP_CHANGE_OPS.indexOf(ch.op) < 0) return "Not a change the app can make.";
+  var c = _pepCompound(ch.compoundId); if(!c) return "That compound is not in the library.";
+  var i = _pepStackIndex(ps, ch.compoundId); if(i < 0) return c.name + " is not in your protocol.";
+  var iso = /^\d{4}-\d{2}-\d{2}$/.test(ch.date || "") ? ch.date : _pepToday();
+  if(ch.op !== "start" && ch.op !== "pause" && iso < _pepToday()) return "That day has passed.";
+  if(ch.op === "skip" && _pepPlannedOn(ps, ch.compoundId, iso) === null) return c.name + " is not due on " + iso + ".";
+  if(ch.op === "move"){
+    if(_pepPlannedOn(ps, ch.compoundId, iso) === null) return c.name + " is not due on " + iso + ".";
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(ch.to || "") || ch.to < _pepToday() || ch.to === iso) return "Move it to which day?";
+    if(_pepPlannedOn(ps, ch.compoundId, ch.to) !== null) return c.name + " is already due on " + ch.to + ".";
+  }
+  if(ch.op === "dose_day" || ch.op === "dose_on") return _pepChgDoseOK(ps, ch.compoundId, iso, parseFloat(ch.dose));
+  if(ch.op === "pause" && ps.stacks[i].awaitingStart) return c.name + " is already paused.";
+  if(ch.op === "start" && !ps.stacks[i].awaitingStart) return c.name + " is already running.";
+  return null;
+}
+function pepChange(ch){
+  var bad = pepChangeProblem(ch); if(bad) return {ok:false, problem:bad};
+  var ps = pepGetState(), c = _pepCompound(ch.compoundId), iso = /^\d{4}-\d{2}-\d{2}$/.test(ch.date || "") ? ch.date : _pepToday();
+  var st = ps.stacks[_pepStackIndex(ps, ch.compoundId)];
+  var rec = { id: "pc" + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36), at: new Date().toISOString(),
+              op: ch.op, compoundId: c.id, date: iso, to: ch.to || null, dose: ch.dose != null ? parseFloat(ch.dose) : null,
+              src: ch.src || "app", why: String(ch.why || "").slice(0, 300), undo: {} };
+  var oneDay = function(day, dose, tag){
+    var r = pepSaveBlock({ id: "chg_" + rec.id + "_" + tag, name: "Change \u00b7 " + c.name + " " + day, reason: "one-day change", from: day, to: day,
+                           items: [{ compoundId: c.id, dose: dose, days: [new Date(day + "T12:00:00").getDay()] }] });
+    ps = pepGetState(); _pepChgBlockFront(ps, "chg_" + rec.id + "_" + tag); pepSaveState(ps); return r.ok ? "chg_" + rec.id + "_" + tag : null;
+  };
+  if(ch.op === "skip" || ch.op === "move"){
+    var planned = _pepPlannedOn(ps, c.id, iso);
+    if(!ps.skipped) ps.skipped = {}; if(!ps.skipped[iso]) ps.skipped[iso] = [];
+    if(ps.skipped[iso].indexOf(c.id) < 0){
+      ps.skipped[iso].push(c.id); rec.undo.skipped = iso;
+      var ck = (ps.checked && ps.checked[iso]) || [], j = ck.indexOf(c.id);
+      if(j >= 0){ ck.splice(j, 1); _pepConsumeDose(ps, c.id, -1); rec.undo.unticked = true; }
+    }
+    pepSaveState(ps);
+    if(ch.op === "move"){ rec.undo.block = oneDay(ch.to, planned, "mv"); rec.dose = planned; }
+  } else if(ch.op === "dose_day"){
+    rec.undo.block = oneDay(iso, parseFloat(ch.dose), "dd");
+  } else if(ch.op === "dose_on"){
+    var dn = Math.max(0, _pepChgDayNum(st, iso));
+    var steps = Array.isArray(st.doseSteps) ? st.doseSteps.slice() : [];
+    rec.undo.doseSteps = JSON.parse(JSON.stringify(st.doseSteps || null));
+    if(!steps.length && parseFloat(st.dose) > 0) steps.push({fromDay: 0, dose: parseFloat(st.dose)});
+    st.doseSteps = steps.filter(function(x){ return x && parseInt(x.fromDay, 10) < dn; }).concat([{fromDay: dn, dose: parseFloat(ch.dose)}]);
+    pepSaveState(ps);
+  } else if(ch.op === "pause"){
+    rec.undo.fields = { awaitingStart: st.awaitingStart === undefined ? null : st.awaitingStart, startConfirmedAt: st.startConfirmedAt === undefined ? null : st.startConfirmedAt };
+    st.awaitingStart = true; st.startConfirmedAt = null; pepSaveState(ps);
+  } else if(ch.op === "start"){
+    rec.undo.fields = {}; ["startDate","endDate","dates","periods","startConfirmedAt","awaitingStart"].forEach(function(k){ rec.undo.fields[k] = st[k] === undefined ? null : JSON.parse(JSON.stringify(st[k])); });
+    pepStartToday(c.id);
+  }
+  ps = pepGetState();
+  ps.changes = (Array.isArray(ps.changes) ? ps.changes : []).concat([rec]);
+  pepSaveState(ps);
+  if(typeof pepRenderTodayTile === "function") try { pepRenderTodayTile(); } catch(_e){}
+  return {ok:true, id:rec.id};
+}
+function pepUndoChange(id){
+  var ps = pepGetState(), rec = (ps.changes || []).filter(function(r){ return r && r.id === id; })[0];
+  if(!rec) return false;
+  var i = _pepStackIndex(ps, rec.compoundId), st = i >= 0 ? ps.stacks[i] : null, u = rec.undo || {};
+  if(u.skipped && ps.skipped && ps.skipped[u.skipped]){ ps.skipped[u.skipped] = ps.skipped[u.skipped].filter(function(x){ return x !== rec.compoundId; }); }
+  if(u.block) _pepChgDropBlock(ps, u.block);
+  if(st && u.doseSteps !== undefined){ if(u.doseSteps === null) delete st.doseSteps; else st.doseSteps = u.doseSteps; }
+  if(st && u.fields) Object.keys(u.fields).forEach(function(k){ if(u.fields[k] === null) delete st[k]; else st[k] = u.fields[k]; });
+  ps.changes = (ps.changes || []).filter(function(r){ return r && r.id !== id; });
+  pepSaveState(ps);
+  if(typeof pepRenderTodayTile === "function") try { pepRenderTodayTile(); } catch(_e){}
+  return true;
+}
+function _pepChangeLine(r){
+  var c = _pepCompound(r.compoundId) || {name: r.compoundId, doseUnit: ""}, u = c.doseUnit || "";
+  var dd = function(iso){ return iso ? _pepNiceDay(iso) : ""; };
+  if(r.op === "skip") return c.name + " skipped " + dd(r.date);
+  if(r.op === "move") return c.name + " moved " + dd(r.date) + " \u2192 " + dd(r.to) + (r.dose ? " (" + r.dose + " " + u + ")" : "");
+  if(r.op === "dose_day") return c.name + " " + r.dose + " " + u + " on " + dd(r.date);
+  if(r.op === "dose_on") return c.name + " " + r.dose + " " + u + " from " + dd(r.date) + " on";
+  if(r.op === "pause") return c.name + " paused";
+  if(r.op === "start") return c.name + " started " + dd(r.date);
+  return r.op;
+}
+function _pepNiceDay(iso){ var t = new Date(iso + "T12:00:00"); return ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][t.getDay()] + " " + t.getDate() + " " + ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][t.getMonth()]; }
 // End early: the block stops yesterday, so today is already back on the base plan. Doses logged
 // inside it stay logged.
 function pepEndBlock(id){

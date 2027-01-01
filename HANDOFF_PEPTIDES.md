@@ -1,3 +1,9 @@
+> **v4.9.486 (2 Jan 2027, Training chat for Jon)** — peptide CHANGES, closed list `PEP_CHANGE_OPS` = skip / dose_day /
+> move / dose_on / pause / start, built only on existing mechanisms (ps.skipped, one-day blocks put FIRST in
+> `st.blocks`, doseSteps, awaitingStart, pepStartToday). `pepChangeProblem` validates (dose kept within ¼×–2× of the
+> planned amount that day; no past days). `ps.changes` logs exactly what each touched; `pepUndoChange` reverses only
+> that — never a whole-stack restore (would rewind openUsedAmt). Tests prove red on a broken undo and on not setting
+> aside later steps. No UI yet — v4.9.487 adds Change / Ask.
 > **v4.9.485 (2 Jan 2027, from the Training chat at Jon's request — Peptides owner please read)** — `phase4`
 > "Restart from Mon 4 Jan 2027" = Phase 3 AS RECORDED, re-dated (test pins every dose and step to Phase 3; nothing
 > new prescribed — Jon asked for "same as before" and the Training chat declined to design a stack). Base from 4 Jan

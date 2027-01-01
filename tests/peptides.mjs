@@ -5927,4 +5927,61 @@ const settle = () => new Promise(r => setTimeout(r, 0));
       assert.equal(app.pepGetState().activePhase, 'phase3');
     } finally { app._pepToday = realToday; }
   });
+
+  // ── v4.9.486: changes like the training plan — closed list, exact undo ─────────────────────────
+  const p4 = (today) => { reset(); signIn('jon'); const st = app.pepGetState(); st.settings = {}; st.stacks = []; app.pepSaveState(st); app._pepToday = () => today; app.pepApplyPhase('phase4'); };
+  const planned = (id, iso) => app._pepPlannedOn(app.pepGetState(), id, iso);
+  test('CHANGES: skip, move and a one-day dose, each undone exactly', () => {
+    const real = app._pepToday;
+    try {
+      p4('2027-01-05');
+      assert.equal(planned('tb500', '2027-01-11'), 2);
+      const m = app.pepChange({ op: 'move', compoundId: 'tb500', date: '2027-01-11', to: '2027-01-12' });
+      assert.ok(m.ok, m.problem);
+      assert.ok(app._pepIsSkipped(app.pepGetState(), '2027-01-11', 'tb500'), 'skipped on the Monday');
+      assert.equal(planned('tb500', '2027-01-12'), 2, 'due Tuesday at the planned dose');
+      assert.equal(planned('tb500', '2027-01-18'), 2, 'next Monday untouched');
+      const d = app.pepChange({ op: 'dose_day', compoundId: 'bpc157', date: '2027-01-07', dose: 0.75 });
+      assert.ok(d.ok, d.problem); assert.equal(planned('bpc157', '2027-01-07'), 0.75); assert.equal(planned('bpc157', '2027-01-08'), 0.5);
+      assert.ok(app.pepUndoChange(m.id));
+      assert.ok(!app._pepIsSkipped(app.pepGetState(), '2027-01-11', 'tb500') && planned('tb500', '2027-01-12') === null, 'move undone');
+      assert.ok(app.pepUndoChange(d.id)); assert.equal(planned('bpc157', '2027-01-07'), 0.5, 'dose undone');
+      assert.equal((app.pepGetState().blockMeta || []).filter((b) => /^chg_/.test(b.id)).length, 0, 'no change blocks left behind');
+      assert.equal(app.pepGetState().changes.length, 0);
+    } finally { app._pepToday = real; }
+  });
+  test('CHANGES: a dose from now on overrides later planned steps; undo brings the plan back', () => {
+    const real = app._pepToday;
+    try {
+      p4('2027-01-05');
+      assert.equal(planned('ghkcu', '2027-01-25'), 2, 'planned: 2 mg from day 16');
+      const r = app.pepChange({ op: 'dose_on', compoundId: 'ghkcu', date: '2027-01-10', dose: 1.5 });
+      assert.ok(r.ok, r.problem);
+      assert.deepEqual([planned('ghkcu', '2027-01-09'), planned('ghkcu', '2027-01-10'), planned('ghkcu', '2027-01-25')], [1, 1.5, 1.5]);
+      assert.ok(app.pepUndoChange(r.id));
+      assert.deepEqual([planned('ghkcu', '2027-01-10'), planned('ghkcu', '2027-01-25')], [1, 2], 'plan back');
+    } finally { app._pepToday = real; }
+  });
+  test('CHANGES: pause and start; the guard refuses silly doses, past days and unknown changes; ticks survive an undo', () => {
+    const real = app._pepToday;
+    try {
+      p4('2027-01-05');
+      const pz = app.pepChange({ op: 'pause', compoundId: 'bpc157' });
+      assert.ok(pz.ok); assert.equal(planned('bpc157', '2027-01-06'), null, 'paused: nothing due');
+      app.pepUndoChange(pz.id); assert.equal(planned('bpc157', '2027-01-06'), 0.5, 'resumed by undo');
+      const sr = app.pepChange({ op: 'start', compoundId: 'retatrutide' });
+      assert.ok(sr.ok, sr.problem); assert.equal(planned('retatrutide', '2027-01-05'), 10);
+      app.pepUndoChange(sr.id); assert.equal(app.pepGetState().stacks.find((x) => x.compoundId === 'retatrutide').awaitingStart, true, 'paused again');
+      for (const bad of [{ op: 'dose_on', compoundId: 'bpc157', dose: 5 }, { op: 'dose_day', compoundId: 'bpc157', date: '2027-01-06', dose: 0.05 },
+                         { op: 'skip', compoundId: 'tb500', date: '2027-01-04' }, { op: 'skip', compoundId: 'tb500', date: '2027-01-06' },
+                         { op: 'inject', compoundId: 'bpc157' }, { op: 'skip', compoundId: 'nope' }, { op: 'pause', compoundId: 'retatrutide' }])
+        assert.ok(app.pepChangeProblem(bad), 'refused: ' + JSON.stringify(bad));
+      // a tick made after a change is not rewound by undoing it
+      const st = app.pepGetState(); st.stacks.find((x) => x.compoundId === 'bpc157').openUsedAmt = 1.5; app.pepSaveState(st);
+      const k = app.pepChange({ op: 'dose_on', compoundId: 'bpc157', date: '2027-01-06', dose: 0.6 });
+      const st2 = app.pepGetState(); st2.stacks.find((x) => x.compoundId === 'bpc157').openUsedAmt = 2.1; app.pepSaveState(st2);
+      app.pepUndoChange(k.id);
+      assert.equal(app.pepGetState().stacks.find((x) => x.compoundId === 'bpc157').openUsedAmt, 2.1, 'vial use kept');
+    } finally { app._pepToday = real; }
+  });
 }

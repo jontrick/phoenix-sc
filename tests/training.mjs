@@ -5634,11 +5634,11 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
       else app.blabToPhoenixSession(x, e.blabWeek, e.blabDay);
     }
   });
-  test('YEAR RULES: no rings, dips, dead bugs, wide grip or pitch work anywhere in the year; pull-ups always a number', () => {
+  test('YEAR RULES: no rings, dead bugs, wide grip or pitch work anywhere in the year (dips are fine — Jon, 1 Jan); pull-ups always a number', () => {
     startDraft();
     for (const e of allYear()) {
       const x = app.blabGetSessionData(e.blabWeek, e.blabDay), j = JSON.stringify(x);
-      assert.ok(!/\bring\b|\bdips?\b|dead bug|wide grip|Grip: Wide|pitch|field test|40-yd/i.test(j.replace(/no wide grip|no running|short dip/gi, '')), x.name + ' ' + e.blabWeek + ':' + e.blabDay);
+      assert.ok(!/\bring\b|dead bug|wide grip|Grip: Wide|pitch|field test|40-yd/i.test(j.replace(/no wide grip|no running|short dip/gi, '')), x.name + ' ' + e.blabWeek + ':' + e.blabDay);
       for (const ex of (x.conditioning ? [] : x.exercises)) {
         if (/pull-up|chin-up/i.test(ex.name) && ex.format === 'standard_sets') assert.ok(Number.isFinite(+ex.reps) || /\d/.test(String(ex.reps)), ex.name + ' ' + ex.reps);
         for (const m of ex.movements || []) if (/^(chin-up|pull-up)$/i.test(m.name)) assert.ok(/^\d+$/.test(String(m.reps)), m.name + ' ' + m.reps);

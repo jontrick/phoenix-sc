@@ -2193,3 +2193,7 @@ var _TRN_BLAB_DESC = {
   days:4, weeks:12, gate48:true,
   labels:['','Upper Body','Lower Body','Upper Body — Chins','Lower Power']
 };
+
+
+// ═══ v4.9.479 — Friday recovery session (Friday is now a rest day) — was inside _yearSession ═══
+  if(d === 5) return partsSess('Recovery \u2014 Zone 2 + Mobility', 40, [zone2, part('Mobility \u2014 10 min', 'Hips, ankles, t-spine, pecs. Slow, nothing forced.'), gtg]);

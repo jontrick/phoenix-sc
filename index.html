@@ -3556,7 +3556,7 @@ var sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{
 });
 
 // ====== VERSION / CACHE BUST ======
-var APP_VERSION='4.9.478';
+var APP_VERSION='4.9.479';
 // v4.9.453 — Jon 1 Dec: "Need to fix the fact sonnet version retired". The model was hard-coded as
 // claude-sonnet-4-5 in 9 places (coach, core / WOD builders, peptide + nutrition helpers); it is now
 // one constant, so the next retirement is a one-line change. Calls go through the phoenix-coach
@@ -7305,7 +7305,7 @@ window.blabOpenCheckin = function(){
 var _TRN_DRAFT_DESC = {
   id:'draft', short:'2027', name:'Phoenix 2027', sub:'Phoenix 2027 · Strength + Shred',
   days:7, weeks:52, gate48:false,
-  labels:['','Conditioning','Upper — Heavy','Speed & Power','Lower — Heavy','Recovery','Upper — Volume & Speed','Lower — Power']
+  labels:['','Conditioning','Upper — Heavy','Speed & Power','Lower — Heavy','Rest','Upper — Volume & Speed','Lower — Power']
 };
 
 // The ONE place that answers "which programme is this state running". Every site that
@@ -7889,7 +7889,7 @@ window.draftCarryTargets = function(fromW, fromD){
 // Standing rules kept: bench close / medium grip; no dead bugs; no rings; no pitch work until under 100 kg
 // (treadmill is fine); pull-ups always a set number; carries ticked per 25 m; every movement shows a load.
 var YEAR_START = '2027-01-04';
-var _YEAR_DAY = ['', 'Conditioning', 'Upper \u2014 Heavy', 'Speed & Power', 'Lower \u2014 Heavy', 'Recovery', 'Upper \u2014 Volume & Speed', 'Lower \u2014 Power'];
+var _YEAR_DAY = ['', 'Conditioning', 'Upper \u2014 Heavy', 'Speed & Power', 'Lower \u2014 Heavy', '', 'Upper \u2014 Volume & Speed', 'Lower \u2014 Power'];
 var _YEAR_CORE = ['core-s3', 'core-r1', 'core-s1', 'core-r2', 'core-mini', 'core-r3'];
 var _YEAR_FINISH = ['wod-hammerfall', 'wod-valkyrie-bike', 'wod-hermes', 'wod-viking', 'wod-centurion'];
 // Phase, block (0-based within the phase), week in block (4 = deload) for a plan week.
@@ -7913,7 +7913,25 @@ window._yearDays = function(w){
   var P = window._yearPhase(w); if(!P) return [];
   if(P.ph === 0) return [{ d: 1, opt: true }, { d: 2 }, { d: 3, opt: true }, { d: 4 }, { d: 6 }, { d: 7 }];
   if(P.ph === 5) return [{ d: 2, opt: true }, { d: 4, opt: true }, { d: 6, opt: true }];
-  return [{ d: 1 }, { d: 2 }, { d: 3 }, { d: 4 }, { d: 5, opt: true }, { d: 6 }, { d: 7 }];
+  // v4.9.479 (Jon, 1 Jan): Friday is a real rest day — nothing on it. Deload weeks are 3 days:
+  // Tue (bench), Thu (squat), Sun (deadlift + clean) — every main lift touched once, no conditioning.
+  if(P.wib === 4) return [{ d: 2 }, { d: 4 }, { d: 7 }];
+  return [{ d: 1 }, { d: 2 }, { d: 3 }, { d: 4 }, { d: 6 }, { d: 7 }];
+};
+// v4.9.479 — the calendar on the phone was written from the old day list (Fridays, 7-day deloads). Drop every
+// PENDING year entry the day list no longer has. Completed entries and customs are never touched. Idempotent.
+window._yearReconcileDays = function(){
+  try {
+    var s = window.blabGetState(); if(!s || s.programme !== 'draft' || !s.draft || s.draft.year !== 2027) return 0;
+    var cal = window.blabCalGet(); if(!cal || !Array.isArray(cal.sessions)) return 0;
+    var keep = cal.sessions.filter(function(e){
+      if(!e || e.status !== 'pending') return true;
+      return window._yearDays(e.blabWeek).some(function(x){ return x.d === parseInt(e.blabDay, 10); });
+    });
+    var gone = cal.sessions.length - keep.length;
+    if(gone > 0){ cal.sessions = keep; window.blabCalSave(cal); }
+    return gone;
+  } catch(_e){ if(typeof _phxRecordWriteError === 'function') _phxRecordWriteError('year.reconcileDays', _e, {}); return 0; }
 };
 window._yearDayLabel = function(w, d){
   var P = window._yearPhase(w); if(!P) return '';
@@ -8101,7 +8119,7 @@ window._yearSession = function(w, d, s){
 
   // ── TEST WEEKS (26, 39, 50) ───────────────────────────────────────────────
   if(P.test){
-    if(d === 1 || d === 5) return partsSess('Zone 2 \u2014 Test Week', 30, [zone2]);
+    if(d === 1) return partsSess('Zone 2 \u2014 Test Week', 30, [zone2]);   // v4.9.479: Friday is rest, test weeks too
     if(d === 2) return sess('Bench Primer \u2014 Test Week', 30, [pctEx('Bench Press', mainSets('bench'), 120, mainNote('bench'), 'bench')]);
     if(d === 4) return sess('Squat Primer \u2014 Test Week', 30, [pctEx('Back Squat', mainSets('squat'), 120, mainNote('squat'), 'squat')]);
     if(d === 3) return sess(window._yearDayLabel(w, d), 40, [
@@ -8155,7 +8173,6 @@ window._yearSession = function(w, d, s){
   }
 
   // ── FRIDAY — RECOVERY (optional) ──
-  if(d === 5) return partsSess('Recovery \u2014 Zone 2 + Mobility', 40, [zone2, part('Mobility \u2014 10 min', 'Hips, ankles, t-spine, pecs. Slow, nothing forced.'), gtg]);
 
   // ── WEDNESDAY — SPEED & POWER (Power A odd weeks, Power B even), then core ──
   if(d === 3){
@@ -8368,7 +8385,7 @@ window.draftReconcileCustoms = function(){
   var tries = 0;
   function tick(){
     tries++;
-    try { if(typeof currentSession !== 'undefined' && currentSession && currentSession.user && window.blabGetState && window.blabGetState()){ window._year2027Start(); window.draftReconcileCustoms(); return; } } catch(_e){}
+    try { if(typeof currentSession !== 'undefined' && currentSession && currentSession.user && window.blabGetState && window.blabGetState()){ window._year2027Start(); window._yearReconcileDays(); window.draftReconcileCustoms(); return; } } catch(_e){}
     if(tries < 40 && typeof setTimeout === 'function') setTimeout(tick, 3000);
   }
   if(typeof setTimeout === 'function') setTimeout(tick, 5000);

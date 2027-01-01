@@ -5604,20 +5604,23 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
 
   // ═════ PHOENIX 2027 — the year plan (v4.9.476, Jon 31 Dec) ═════
   const allYear = () => app.blabCalGet().sessions.filter((e) => e && e.blabWeek);
-  test('YEAR CAL: the whole year is on the calendar — Mon 4 Jan 2027 to Sat 1 Jan 2028, fixed weekdays, Fridays optional', () => {
+  test('YEAR CAL: the whole year is on the calendar — Mon 4 Jan 2027 to Sat 1 Jan 2028, fixed weekdays, Fridays rest, deloads 3 days', () => {
     startDraft();
     const ss = allYear();
-    assert.equal(ss.length, 355);
+    // v4.9.479 (Jon, 1 Jan): 273 = 35 training weeks x 6 + 11 deloads x 3 + 3 test weeks x 6
+    //   + singles + taper x 6 + holding week 6 + Christmas 2 x 3.
+    assert.equal(ss.length, 273);
     assert.deepEqual([ss[0].scheduledDate, ss[ss.length - 1].scheduledDate], ['2027-01-04', '2028-01-01']);
+    assert.ok(!ss.some((e) => e.blabDay === 5), 'nothing on a Friday');
+    for (const w of [5, 9, 13, 17, 21, 25, 30, 34, 38, 43, 47]) assert.deepEqual(ss.filter((e) => e.blabWeek === w).map((e) => e.blabDay), [2, 4, 7], 'deload week ' + w + ' is Tue, Thu, Sun');
     for (const e of ss) {
       const dow = new Date(e.scheduledDate + 'T12:00:00Z').getUTCDay();
       assert.equal(dow === 0 ? 7 : dow, e.blabDay, e.blabWeek + ':' + e.blabDay + ' on ' + e.scheduledDate);
-      if (e.blabDay === 5) assert.ok(e.optional, 'Friday is optional');
     }
-    assert.ok(!ss.some((e) => e.blabWeek === 2 && e.blabDay !== 5 && e.optional), 'a training week is not optional (Fri aside)');
+    assert.ok(!ss.some((e) => e.blabWeek === 2 && e.optional), 'a training week is not optional');
     assert.equal(app.trnProgramme().days, 7); assert.equal(app.trnProgramme().weeks, 52);
   });
-  test('YEAR BUILD: every one of the 355 sessions builds and translates; every timed part is a runnable spec', () => {
+  test('YEAR BUILD: every one of the 273 sessions builds and translates; every timed part is a runnable spec', () => {
     startDraft();
     const FORMATS = new Set(['percentage_sets', 'superset', 'afap', 'max_reps_sets', 'standard_sets']);
     for (const e of allYear()) {
@@ -5692,7 +5695,7 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
     assert.deepEqual([2, 3, 4, 6, 7, 8].map((w) => mon(w).spec.id), ['titan-tartarus', 'draft-1515-bike', 'aerobic-bikerow', 'titan-tartarus', 'draft-1515-bike', 'aerobic-bikerow']);
     assert.equal(mon(2).spec.guided.entry.unit, 'time', 'Tartarus takes the monitor time per rep');
     assert.deepEqual([mon(3).spec.guided.blocks, mon(3).spec.guided.rounds, mon(7).spec.guided.rounds], [2, 8, 9], '15/15 climbs a round a block');
-    assert.equal(mon(5), undefined, 'deload Monday has no timed part');
+    assert.equal(app.blabGetSessionData(5, 1), null, 'no Monday in a deload week (v4.9.479: deloads are Tue, Thu, Sun)');
     assert.deepEqual([14, 15, 16].map((w) => mon(w).spec.id), ['yr-bike-sprints', 'wod-leg-row', 'draft-rhie-gym']);
     const U = app._draftLogUnits(mon(16).spec.guided);
     assert.ok(U.steps[U.steps.length - 1].machine && /calories/i.test(U.steps[U.steps.length - 1].label), 'a bout ends on one calories box');
@@ -5704,7 +5707,21 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
     const core = (w) => app.blabGetSessionData(w, 3).exercises.find((e) => e.guidedSpec && /^core-/.test(e.guidedSpec.id));
     assert.deepEqual([2, 6, 10, 14].map((w) => fin(w).guidedSpec.id), ['wod-hammerfall', 'wod-valkyrie-bike', 'wod-hermes', 'wod-viking']);
     assert.deepEqual([2, 6].map((w) => core(w).guidedSpec.id), ['core-s3', 'core-r1']);
-    assert.equal(fin(5), undefined, 'no finisher on a deload');
+    assert.equal(app.blabGetSessionData(5, 6), null, 'no Saturday in a deload week');
+  });
+  test('YEAR REST: a calendar written from the old day list loses its pending Fridays and deload extras; done work stays', () => {
+    startDraft();
+    const cal = app.blabCalGet();
+    cal.sessions.push({ blabWeek: 3, blabDay: 5, scheduledDate: '2027-01-15', status: 'pending', optional: true },
+      { blabWeek: 5, blabDay: 1, scheduledDate: '2027-02-01', status: 'pending' },
+      { blabWeek: 5, blabDay: 6, scheduledDate: '2027-02-06', status: 'pending' },
+      { blabWeek: 2, blabDay: 5, scheduledDate: '2027-01-08', status: 'completed' });
+    app.blabCalSave(cal);
+    assert.equal(app._yearReconcileDays(), 3, 'three pending entries dropped');
+    const c2 = app.blabCalGet().sessions;
+    assert.equal(c2.length, 274, 'the year plus the one completed Friday');
+    assert.ok(c2.some((e) => e.blabWeek === 2 && e.blabDay === 5 && e.status === 'completed'), 'completed work is never removed');
+    assert.equal(app._yearReconcileDays(), 0, 'idempotent');
   });
   test('YEAR SWITCH: Jon onto the year — finished old sessions archived, the 2027 calendar written, maxes kept, once', () => {
     const JON = 'df7fc046-0dd6-4416-b0ce-44b55fa2fb8e', JK = 'blab_v1_' + JON;
@@ -5716,7 +5733,7 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
     assert.equal(app._year2027Start(), true);
     assert.equal(app._year2027Start(), false, 'once');
     const c2 = app.blabCalGet();
-    assert.equal(c2.sessions.length, 355);
+    assert.equal(c2.sessions.length, 273);
     assert.deepEqual(c2.archive.map((e) => e.scheduledDate), ['2026-12-15']);
     assert.equal(read(JK).maxes.bench, 117.5, 'maxes kept');
     assert.equal(read(JK).draft.year, 2027);

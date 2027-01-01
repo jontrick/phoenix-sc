@@ -837,3 +837,12 @@ Spec: Claude Doc "Jon — 2027 Training Year (Strength + Shred)" (claude.ai/arti
 - Tests: 36 BLAB-content tests archived (tests/archive/blab_tests.mjs, not run); calendar fixture `schedule()` and
   the SETS / SSHIST superset-history tests now run on the 2027 plan (Pendlay Row / Band Pull-Apart, week 2 Tue).
   Harness: the 48-combo sweep and 30 BLAB content pins removed; MINE 28 → 27.
+
+### v4.9.479 — Friday is rest; deloads are 3 days (Jon, 1 Jan 2027)
+- `_yearDays`: normal weeks Mon–Thu + Sat + Sun (no Friday, test weeks included); deload weeks (wib 4 — weeks
+  5, 9, 13, 17, 21, 25, 30, 34, 38, 43, 47) are Tue, Thu, Sun only. Year = 273 sessions (was 355).
+- `_yearReconcileDays()` runs on every load after `_year2027Start`: drops PENDING year entries the day list no
+  longer has (Jon's phone calendar was written from the old list). Completed entries and customs untouched.
+  Proved: red with the pending filter removed, green restored.
+- Friday recovery builder archived. **Next (asked, awaiting "do it"):** Monday → recovery (Zone 2 + mobility +
+  light pull-ups), benchmark conditioning library → Wednesday + short core, Wed jumps/throws → Sunday warm-up.

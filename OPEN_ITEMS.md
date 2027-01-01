@@ -853,3 +853,5 @@ than the exercise (#2), one PB slot for every circuit (#3), and the same shape a
   sign-in routing (`_phxIsFullyOnboardedAthlete` requires it — removing it sends an onboarded user back to the
   questionnaire), `_loadProfileAndRouteInner`, Nutrition's tile, Agoge and the weekly check-in. Today already skips
   it while the 2027 plan is active, so Jon sees none of it. Needs its own design + PM sign-off, not a rip-out.
+  **Stale menu text (found 1 Jan, v4.9.480 browser run):** the plan menu still reads "ROAD TO DRAFT DAY — Start,
+  restart, or switch back to BLAB" and lists "BLAB BENCHMARKS". The switch-back is gone since v4.9.478. Owner: Training.

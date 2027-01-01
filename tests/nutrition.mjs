@@ -6184,7 +6184,7 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
   });
 
   // ── Training day comes from the calendar, not the queue ───────────────────
-  // v4.9.478 (Training): BLAB is archived — day labels are now the 2027 plan's (1 Conditioning, 2 Upper — Heavy, 3 Speed & Power). Only the expected strings changed.
+  // v4.9.478/480 (Training): day labels are the 2027 plan's (1 Recovery, 2 Upper — Heavy, 3 Conditioning). Only the expected strings changed.
   // This reported "Upper Body" on a day with nothing scheduled, because it read
   // blabGetState().last_completed_day + 1 — the next UNDONE session — instead of
   // what Training's calendar actually has on that date.
@@ -6219,7 +6219,7 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
   test('a session scheduled on Monday does not label Wednesday', () => {
     start();
     schedule('2026-08-17', 1, 'completed');          // Monday, done
-    assert.equal(app.nutTrainingForDay('2026-08-17').label, 'Conditioning', 'Monday is day 1 (Conditioning)');
+    assert.equal(app.nutTrainingForDay('2026-08-17').label, 'Recovery', 'Monday is day 1 (Recovery)');
     assert.equal(app.nutTrainingForDay('2026-08-19').rest, true, 'Wednesday is untouched by it');
   });
 
@@ -6255,8 +6255,8 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
   test('the day label comes from Training public API, not its internals', () => {
     start();
     schedule(TODAY(), 3);
-    assert.equal(app.blabDayLabel(3), 'Speed & Power', 'the public accessor answers');
-    assert.equal(app.nutTrainingForDay(TODAY()).label, 'Speed & Power', 'and that is what nutrition shows');
+    assert.equal(app.blabDayLabel(3), 'Conditioning', 'the public accessor answers');
+    assert.equal(app.nutTrainingForDay(TODAY()).label, 'Conditioning', 'and that is what nutrition shows');
     assert.equal(app.blabDayLabel(9), '', 'out-of-range returns empty rather than throwing');
   });
 

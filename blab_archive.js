@@ -2197,3 +2197,50 @@ var _TRN_BLAB_DESC = {
 
 // ═══ v4.9.479 — Friday recovery session (Friday is now a rest day) — was inside _yearSession ═══
   if(d === 5) return partsSess('Recovery \u2014 Zone 2 + Mobility', 40, [zone2, part('Mobility \u2014 10 min', 'Hips, ankles, t-spine, pecs. Slow, nothing forced.'), gtg]);
+
+
+// ═══ v4.9.480 — Monday conditioning + Wednesday Speed & Power, replaced (Mon = recovery, Wed = conditioning library) ═══
+  // ── MONDAY — CONDITIONING (library A / B / C by week in block; deload = Zone 2) ──
+  if(d === 1){
+    // v4.9.478: the holding week passed the raw spec as a part (no title, no prescription: a blank card).
+    if(P.ph === 0){ var h15 = f1515(2, 8); return partsSess('Conditioning \u2014 15/15 Bike', 30, clean([
+      part('Warm-up', '8 min easy bike or row, building the last 2 minutes.'),
+      part('15/15 Bike', h15.note, h15), gtg])); }
+    if(deload || P.singles || P.taper) return partsSess('Conditioning \u2014 Zone 2', 35, [zone2, gtg]);
+    var L = [null,
+      [machine('titan-tartarus'), f1515(2, 8 + P.b), lib('aerobic-bikerow')],
+      [bikeSprints(10), machine('wod-leg-row'), rhie(6)],
+      [rhie(8), machine('titan-tartarus'), lib('aerobic-grind')],
+      [machine('titan-tartarus', 4), f1515(1, 10), bikeSprints(6)]][P.ph][wib - 1];
+    var nm = L ? (L.name || 'Conditioning') : 'Conditioning';
+    return partsSess('Conditioning \u2014 ' + nm, 40, clean([
+      part('Warm-up', '8 min easy bike or row, building the last 2 minutes.'),
+      L ? part(nm, [(L.movements || []).map(function(m){ return m.name + (m.detail ? ' \u2014 ' + m.detail : ''); }).join('. '),
+                    L.guided && L.guided.logOnly && L.guided.entry && L.guided.entry.unit === 'time' ? 'Enter the monitor time for each rep (1:38, 1.38 or 138). The rest starts when you enter it.' : '',
+                    L.note || '', L.id === 'aerobic-grind' ? 'The runs are on the treadmill.' : ''].filter(Boolean).join('. ').replace(/\.\s*\./g, '.'), L) : null,
+      gtg
+    ]));
+  }
+
+  // ── FRIDAY — RECOVERY (optional) ──
+
+  // ── WEDNESDAY — SPEED & POWER (Power A odd weeks, Power B even), then core ──
+  if(d === 3){
+    var powA = (w % 2 === 1);
+    var hc = std('Hang Clean (technique)', 5, 2, 'Light and crisp, from just above the knee. ' + (M('clean') ? 'About ' + PC(M('clean'), 65) + ' kg.' : ''), { rest: 90 });
+    var ex3 = powA ? [
+      std('Box Jump', 5, 3, 'Log the box height (inches) every set; build it up. Step down, never jump down.', { rest: 90 }),
+      std('Med Ball Scoop Toss', 4, 3, 'Ball weight in the kg box. Hips first, throw it high and far.', { rest: 60 }),
+      std('Bike Sprints \u2014 6 s', 1, 'For score', 'Six 6-second sprints, 60 s easy between.', { guidedSpec: (function(){ var b = bikeSprints(6); b.id = 'yr-bike-6s'; b.name = 'Bike Sprints \u2014 6 s'; b.guided.steps[0].secs = 6; b.format = '6 \u00d7 6 s \u00b7 60 s EASY'; return b; })() }),
+      hc
+    ] : [
+      std('Broad Jump', 5, 2, 'Two-foot take-off, stick the landing. Log your best in the notes.', { rest: 90 }),
+      std('Med Ball Slam', 4, 5, 'Ball weight in the kg box. Full extension, slam through the floor.', { rest: 60 }),
+      std('KB Swing', 5, 10, '24 kg. Hips snap, bell floats to chest height.', { rest: 60 }),
+      hc
+    ];
+    if(P.ph !== 0) ex3.push(coreBlock());
+    if(P.ph === 5 || P.singles || P.taper) ex3 = ex3.slice(0, 2);
+    return sess((P.ph === 0 ? 'Speed & Power (optional)' : 'Speed & Power \u2014 ' + (powA ? 'A' : 'B')), 40, clean(ex3));
+  }
+

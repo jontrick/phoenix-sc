@@ -3556,7 +3556,7 @@ var sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{
 });
 
 // ====== VERSION / CACHE BUST ======
-var APP_VERSION='4.9.479';
+var APP_VERSION='4.9.480';
 // v4.9.453 — Jon 1 Dec: "Need to fix the fact sonnet version retired". The model was hard-coded as
 // claude-sonnet-4-5 in 9 places (coach, core / WOD builders, peptide + nutrition helpers); it is now
 // one constant, so the next retirement is a one-line change. Calls go through the phoenix-coach
@@ -7305,7 +7305,7 @@ window.blabOpenCheckin = function(){
 var _TRN_DRAFT_DESC = {
   id:'draft', short:'2027', name:'Phoenix 2027', sub:'Phoenix 2027 · Strength + Shred',
   days:7, weeks:52, gate48:false,
-  labels:['','Conditioning','Upper — Heavy','Speed & Power','Lower — Heavy','Rest','Upper — Volume & Speed','Lower — Power']
+  labels:['','Recovery','Upper — Heavy','Conditioning','Lower — Heavy','Rest','Upper — Volume & Speed','Lower — Power']
 };
 
 // The ONE place that answers "which programme is this state running". Every site that
@@ -7889,7 +7889,7 @@ window.draftCarryTargets = function(fromW, fromD){
 // Standing rules kept: bench close / medium grip; no dead bugs; no rings; no pitch work until under 100 kg
 // (treadmill is fine); pull-ups always a set number; carries ticked per 25 m; every movement shows a load.
 var YEAR_START = '2027-01-04';
-var _YEAR_DAY = ['', 'Conditioning', 'Upper \u2014 Heavy', 'Speed & Power', 'Lower \u2014 Heavy', '', 'Upper \u2014 Volume & Speed', 'Lower \u2014 Power'];
+var _YEAR_DAY = ['', 'Recovery', 'Upper \u2014 Heavy', 'Conditioning', 'Lower \u2014 Heavy', '', 'Upper \u2014 Volume & Speed', 'Lower \u2014 Power'];
 var _YEAR_CORE = ['core-s3', 'core-r1', 'core-s1', 'core-r2', 'core-mini', 'core-r3'];
 var _YEAR_FINISH = ['wod-hammerfall', 'wod-valkyrie-bike', 'wod-hermes', 'wod-viking', 'wod-centurion'];
 // Phase, block (0-based within the phase), week in block (4 = deload) for a plan week.
@@ -8150,48 +8150,40 @@ window._yearSession = function(w, d, s){
     ]);
   }
 
-  // ── MONDAY — CONDITIONING (library A / B / C by week in block; deload = Zone 2) ──
+  // ── MONDAY — RECOVERY (v4.9.480, Jon 1 Jan: "after a hard weekend, but I want to start the week at the gym") ──
   if(d === 1){
     // v4.9.478: the holding week passed the raw spec as a part (no title, no prescription: a blank card).
     if(P.ph === 0){ var h15 = f1515(2, 8); return partsSess('Conditioning \u2014 15/15 Bike', 30, clean([
       part('Warm-up', '8 min easy bike or row, building the last 2 minutes.'),
       part('15/15 Bike', h15.note, h15), gtg])); }
-    if(deload || P.singles || P.taper) return partsSess('Conditioning \u2014 Zone 2', 35, [zone2, gtg]);
+    return partsSess('Recovery \u2014 Zone 2 + Mobility', 40, [zone2,
+      part('Mobility \u2014 10 min', 'Hips, ankles, t-spine, pecs. Slow, nothing forced.'), gtg]);
+  }
+
+  // ── WEDNESDAY — CONDITIONING (library A / B / C by week in block) + the block's core session ──
+  // v4.9.480: the benchmark library moved here from Monday; the jumps and throws moved to Sunday's warm-up.
+  if(d === 3){
+    if(P.ph === 0){
+      var hc = std('Hang Clean (technique)', 5, 2, 'Light and crisp, from just above the knee. ' + (M('clean') ? 'About ' + PC(M('clean'), 65) + ' kg.' : ''), { rest: 90 });
+      return sess('Speed & Power (optional)', 40, clean([
+        std('Box Jump', 5, 3, 'Log the box height (inches) every set; build it up. Step down, never jump down.', { rest: 90 }),
+        std('Med Ball Scoop Toss', 4, 3, 'Ball weight in the kg box. Hips first, throw it high and far.', { rest: 60 }), hc]));
+    }
+    if(P.singles || P.taper) return partsSess('Conditioning \u2014 Zone 2', 35, [zone2, gtg]);
     var L = [null,
       [machine('titan-tartarus'), f1515(2, 8 + P.b), lib('aerobic-bikerow')],
       [bikeSprints(10), machine('wod-leg-row'), rhie(6)],
       [rhie(8), machine('titan-tartarus'), lib('aerobic-grind')],
       [machine('titan-tartarus', 4), f1515(1, 10), bikeSprints(6)]][P.ph][wib - 1];
     var nm = L ? (L.name || 'Conditioning') : 'Conditioning';
-    return partsSess('Conditioning \u2014 ' + nm, 40, clean([
+    var cid = _YEAR_CORE[P.gb % _YEAR_CORE.length], CL = lib(cid);
+    return partsSess('Conditioning \u2014 ' + nm, 45, clean([
       part('Warm-up', '8 min easy bike or row, building the last 2 minutes.'),
       L ? part(nm, [(L.movements || []).map(function(m){ return m.name + (m.detail ? ' \u2014 ' + m.detail : ''); }).join('. '),
                     L.guided && L.guided.logOnly && L.guided.entry && L.guided.entry.unit === 'time' ? 'Enter the monitor time for each rep (1:38, 1.38 or 138). The rest starts when you enter it.' : '',
                     L.note || '', L.id === 'aerobic-grind' ? 'The runs are on the treadmill.' : ''].filter(Boolean).join('. ').replace(/\.\s*\./g, '.'), L) : null,
-      gtg
+      CL ? part(CL.name, 'Core for this 3-week block. ' + (CL.format || ''), CL) : null
     ]));
-  }
-
-  // ── FRIDAY — RECOVERY (optional) ──
-
-  // ── WEDNESDAY — SPEED & POWER (Power A odd weeks, Power B even), then core ──
-  if(d === 3){
-    var powA = (w % 2 === 1);
-    var hc = std('Hang Clean (technique)', 5, 2, 'Light and crisp, from just above the knee. ' + (M('clean') ? 'About ' + PC(M('clean'), 65) + ' kg.' : ''), { rest: 90 });
-    var ex3 = powA ? [
-      std('Box Jump', 5, 3, 'Log the box height (inches) every set; build it up. Step down, never jump down.', { rest: 90 }),
-      std('Med Ball Scoop Toss', 4, 3, 'Ball weight in the kg box. Hips first, throw it high and far.', { rest: 60 }),
-      std('Bike Sprints \u2014 6 s', 1, 'For score', 'Six 6-second sprints, 60 s easy between.', { guidedSpec: (function(){ var b = bikeSprints(6); b.id = 'yr-bike-6s'; b.name = 'Bike Sprints \u2014 6 s'; b.guided.steps[0].secs = 6; b.format = '6 \u00d7 6 s \u00b7 60 s EASY'; return b; })() }),
-      hc
-    ] : [
-      std('Broad Jump', 5, 2, 'Two-foot take-off, stick the landing. Log your best in the notes.', { rest: 90 }),
-      std('Med Ball Slam', 4, 5, 'Ball weight in the kg box. Full extension, slam through the floor.', { rest: 60 }),
-      std('KB Swing', 5, 10, '24 kg. Hips snap, bell floats to chest height.', { rest: 60 }),
-      hc
-    ];
-    if(P.ph !== 0) ex3.push(coreBlock());
-    if(P.ph === 5 || P.singles || P.taper) ex3 = ex3.slice(0, 2);
-    return sess((P.ph === 0 ? 'Speed & Power (optional)' : 'Speed & Power \u2014 ' + (powA ? 'A' : 'B')), 40, clean(ex3));
   }
 
   // ── CHRISTMAS (51-52): easy strength, three optional full-body days ──
@@ -8302,7 +8294,13 @@ window._yearSession = function(w, d, s){
           : P.ph === 2 ? flat('clean', 5, [75, 77.5, 80][wib - 1], 2)
           : P.ph === 3 ? flat('clean', 6, [75, 80, 85][P.b], 2) : flat('clean', 4, [80, 82.5, 85][wib - 1], 2);
   var dlName = P.ph === 3 ? 'Speed Deadlift' : 'Deadlift';
-  return sess('Lower \u2014 Power', hasStretch ? 80 : 60, clean([
+  // v4.9.480: the jumps and throws from the old Wednesday open Sunday (not in deload / singles / taper weeks).
+  var sunJump = hasStretch ? ((w % 2 === 1)
+    ? std('Box Jump', 4, 3, 'Warm-up power. Log the box height (inches) every set. Step down, never jump down.', { rest: 60 })
+    : std('Broad Jump', 4, 2, 'Warm-up power. Two-foot take-off, stick the landing. Log your best in the notes.', { rest: 60 })) : null;
+  var sunThrow = hasStretch ? std('Med Ball Scoop Toss', 3, 3, 'Ball weight in the kg box. Hips first, throw it high and far.', { rest: 45 }) : null;
+  return sess('Lower \u2014 Power', hasStretch ? 85 : 60, clean([
+    sunJump, sunThrow,
     pctEx('Power Clean', pcl, 150, 'Fast elbows, catch high. 2-2.5 min rest.', 'clean'),
     pctEx(dlName, mainSets('deadlift'), P.ph === 3 ? 90 : 180, mainNote('deadlift'), 'deadlift'),
     hasStretch ? pctEx('Pause Squat (3 s)', flat('squat', 3, P.ph >= 3 ? 70 : 65, 3), 120, 'Second squat day: 3 s pause, crisp. 2 min rest.', 'squat') : null,
@@ -9674,7 +9672,7 @@ window.draftOpenConditioning = function(week, day, sess){
                '<span style="font-size:11px;color:var(--text3);">kg</span></div>';
         }
         h += '<div style="display:flex;gap:8px;margin-top:10px;">' +
-             '<button data-dc-start="' + i + '" style="flex:1.4;padding:12px;background:' + (s.done ? 'transparent' : 'var(--gold)') + ';border:' + (s.done ? '1px solid var(--border2)' : 'none') + ';color:' + (s.done ? 'var(--text2)' : '#000') + ';font-size:12px;' + B + '">' + (s.done ? 'Do again' : '<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" style="vertical-align:-1px;margin-right:6px;" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>Start timer') + '</button>' +
+             '<button data-dc-start="' + i + '" style="flex:1.4;padding:12px;background:' + (s.done ? 'transparent' : 'var(--gold)') + ';border:' + (s.done ? '1px solid var(--border2)' : 'none') + ';color:' + (s.done ? 'var(--text2)' : '#000') + ';font-size:12px;' + B + '">' + (s.done ? 'Do again' : '<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" style="vertical-align:-1px;margin-right:6px;" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>' + (p.spec && /^core-/.test(p.spec.id || '') ? 'Open session' : 'Start timer')) + '</button>' +   // v4.9.480: a core block is sets, not a timer
              (p.alt ? '<button data-dc-alt="' + i + '" style="flex:1;padding:12px;background:transparent;border:1px solid var(--border2);color:var(--text2);font-size:11px;' + B + '">' + (/gym|bike|prowler/i.test(p.alt.name) ? 'Gym version' : _esc(p.alt.name)) + '</button>' : '') +
              '</div>';
       } else if(p.kind === 'sets'){

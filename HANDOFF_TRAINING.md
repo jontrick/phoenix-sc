@@ -846,3 +846,11 @@ Spec: Claude Doc "Jon — 2027 Training Year (Strength + Shred)" (claude.ai/arti
   Proved: red with the pending filter removed, green restored.
 - Friday recovery builder archived. **Next (asked, awaiting "do it"):** Monday → recovery (Zone 2 + mobility +
   light pull-ups), benchmark conditioning library → Wednesday + short core, Wed jumps/throws → Sunday warm-up.
+
+### v4.9.480 — Monday recovery, Wednesday conditioning (Jon, 1 Jan 2027)
+- Mon = Recovery (Zone 2 30 min + mobility 10 min + grease-the-groove pull-ups). Holding-week Monday unchanged.
+- Wed = the benchmark conditioning library (A/B/C by week in block, unchanged rotation) + the block's core session
+  as a second part (button reads "Open session"; opens the core overview — browser-checked). Singles/taper Wed = Zone 2.
+- Sun opens with Box Jump (odd weeks) / Broad Jump (even) 4 sets + Med Ball Scoop Toss 3x3 (not deload/singles/taper).
+  Hang clean, KB swing, slams, 6 s bike sprints from the old Wednesday are archived.
+- Labels: 1 Recovery, 3 Conditioning (nutrition test strings updated again — Training, strings only).

@@ -5689,9 +5689,11 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
     }
     assert.ok(allYear().filter((e) => e.blabWeek === 1 && (e.blabDay === 1 || e.blabDay === 3)).every((e) => e.optional));
   });
-  test('YEAR CONDITIONING: Monday library A / B / C per week in block, the same each block; deload = Zone 2; log units hold', () => {
+  test('YEAR CONDITIONING: Wednesday library A / B / C per week in block, the same each block; Monday is recovery; log units hold', () => {
     startDraft();
-    const mon = (w) => app.blabGetSessionData(w, 1).conditioning.find((p) => p.kind === 'timed');
+    // v4.9.480 (Jon, 1 Jan): the benchmark library moved Monday -> Wednesday; Monday is Zone 2 + mobility.
+    const mon = (w) => app.blabGetSessionData(w, 3).conditioning.find((p) => p.kind === 'timed');
+    for (const w of [2, 14, 27, 40]) { const m = app.blabGetSessionData(w, 1); assert.ok(/^Recovery/.test(m.name) && !m.conditioning.some((p) => p.kind === 'timed'), 'Monday ' + w + ' is recovery, nothing timed'); }
     assert.deepEqual([2, 3, 4, 6, 7, 8].map((w) => mon(w).spec.id), ['titan-tartarus', 'draft-1515-bike', 'aerobic-bikerow', 'titan-tartarus', 'draft-1515-bike', 'aerobic-bikerow']);
     assert.equal(mon(2).spec.guided.entry.unit, 'time', 'Tartarus takes the monitor time per rep');
     assert.deepEqual([mon(3).spec.guided.blocks, mon(3).spec.guided.rounds, mon(7).spec.guided.rounds], [2, 8, 9], '15/15 climbs a round a block');
@@ -5699,15 +5701,19 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
     assert.deepEqual([14, 15, 16].map((w) => mon(w).spec.id), ['yr-bike-sprints', 'wod-leg-row', 'draft-rhie-gym']);
     const U = app._draftLogUnits(mon(16).spec.guided);
     assert.ok(U.steps[U.steps.length - 1].machine && /calories/i.test(U.steps[U.steps.length - 1].label), 'a bout ends on one calories box');
-    assert.equal(app.blabGetSessionData(32, 1).conditioning.find((p) => p.kind === 'timed').spec.id, 'titan-tartarus');
+    assert.equal(app.blabGetSessionData(32, 3).conditioning.find((p) => p.kind === 'timed').spec.id, 'titan-tartarus');
   });
   test('YEAR LIBRARY: Saturday finisher and Wednesday core are library sessions that rotate by block', () => {
     startDraft();
     const fin = (w) => app.blabGetSessionData(w, 6).exercises.find((e) => e.guidedSpec);
-    const core = (w) => app.blabGetSessionData(w, 3).exercises.find((e) => e.guidedSpec && /^core-/.test(e.guidedSpec.id));
+    const core = (w) => ({ guidedSpec: app.blabGetSessionData(w, 3).conditioning.find((p) => p.spec && /^core-/.test(p.spec.id)).spec });
     assert.deepEqual([2, 6, 10, 14].map((w) => fin(w).guidedSpec.id), ['wod-hammerfall', 'wod-valkyrie-bike', 'wod-hermes', 'wod-viking']);
     assert.deepEqual([2, 6].map((w) => core(w).guidedSpec.id), ['core-s3', 'core-r1']);
     assert.equal(app.blabGetSessionData(5, 6), null, 'no Saturday in a deload week');
+    // v4.9.480: the jumps and throws open Sunday — box jump odd weeks, broad jump even; none on a deload.
+    const sun = (w) => app.blabGetSessionData(w, 7).exercises.map((e) => e.name);
+    assert.deepEqual([sun(3).slice(0, 3), sun(2).slice(0, 3)], [['Box Jump', 'Med Ball Scoop Toss', 'Power Clean'], ['Broad Jump', 'Med Ball Scoop Toss', 'Power Clean']]);
+    assert.equal(sun(5)[0], 'Power Clean', 'deload Sunday starts with the clean');
   });
   test('YEAR REST: a calendar written from the old day list loses its pending Fridays and deload extras; done work stays', () => {
     startDraft();

@@ -858,3 +858,13 @@ Spec: Claude Doc "Jon — 2027 Training Year (Strength + Shred)" (claude.ai/arti
 ### v4.9.481 — Mon 11 Jan is a WOD (Jon, 1 Jan 2027)
 - Week 2 Monday only: warm-up + Viking (5 rounds AFAP: DB snatch, wall ball, air squat) + 10 min cool-down;
   label "WOD — First Day Back". Every other Monday stays recovery. Friday 15 Jan stays rest.
+
+### v4.9.482 — Plan changes store (Jon, 1 Jan 2027: "get everything i do here ... in app")
+- `s.draft.mods` (in blab_state, so mirrored to profiles.blab_state): `{id, at, w, d, scope:'once'|'on', op, target, to}`.
+  Closed op list `YEAR_MOD_OPS` = swap / edit / remove / add / wod. Applied LAST in `draftGetSessionData`
+  (`_yearApplyMods`), after injuries and carry, so his own change wins. `yearAddMod` validates; `yearUndoMod(id)`.
+- `to.kg:'auto'` → `_yearPrescribe(name, reps, s, hint)`: best Epley e1RM from `<name>_setlog` + `_prev` → load at
+  the rep target; else `<name>_wt`; else `hint {lift, f}` (f = fraction of that max for 8 reps). A standing swap
+  therefore progresses as he logs. Main-lift variation swaps keep the set scheme, each set × `to.factor`.
+- A `wod` change relabels the calendar day (`_yearDayLabel`). No UI yet — v4.9.483 adds the swap sheet.
+- Tests: 6 MODS tests (5 proved red with `_yearApplyMods` disabled; the closed-list test guards `yearAddMod`).

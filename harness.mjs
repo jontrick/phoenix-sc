@@ -343,7 +343,7 @@ hasNotCode("removeItem('phx_last_write_error');_phxOpenDiagnostic();",
 }
 
 
-has("var APP_VERSION='4.9.481'", 'version is 4.9.481');
+has("var APP_VERSION='4.9.482'", 'version is 4.9.482');
 
 // ── TRAINING — the conditioning screen reopens after iOS kills the app (v4.9.407) ─
 // Browser-proven: open Mon/Wed conditioning → hidden+pagehide → relaunch → #draft-cond back;
@@ -368,7 +368,8 @@ hasCode("window.draftRestBrief(parts[nx]);", 'RESTBRIEF: the between-drills rest
 hasCode("if(a === 'cones'){ window.draftOpenConesFull(sess); return; }", 'CONEMAP: tapping the diagram opens it full screen');
 hasCode("if(ex._guidedSpec && typeof window.draftGuidedBlock === 'function'){", 'BIKEFIN: a lift-day exercise with a guided spec gets the runner, not set rows');
 hasCode("var lastNeed = !!(g.entry && g.entry.per === 'round'", 'BIKEFIN: the last round entry is asked for at the finish');
-hasCode("return window._draftApplyCarry(o, week, day, s);", 'CARRY: every year-plan session applies moved finishers (v4.9.476)');
+hasCode("o = window._draftApplyCarry(o, week, day, s);", 'CARRY: every year-plan session applies moved finishers (v4.9.476)');
+hasCode("return window._yearApplyMods(o, week, day, s);", 'MODS: his plan changes apply last, over every year-plan session (v4.9.482)');
 { // v4.9.453 — one AI model constant; a retired model string must not creep back in at a call site
   const _mm = html.match(/model\s*:\s*['"]claude-[^'"]+['"]/g) || [];
   _mm.length === 0 ? ok('AIMODEL: no hard-coded model at any call site (PHX_AI_MODEL)') : bad('AIMODEL: hard-coded model at a call site: ' + _mm.join(', '));

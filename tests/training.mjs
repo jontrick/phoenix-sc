@@ -5733,6 +5733,71 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
     assert.ok(c2.some((e) => e.blabWeek === 2 && e.blabDay === 5 && e.status === 'completed'), 'completed work is never removed');
     assert.equal(app._yearReconcileDays(), 0, 'idempotent');
   });
+  // ── v4.9.482 PLAN CHANGES ─────────────────────────────────────────────────────────────
+  const ex = (w, d, n) => app.blabGetSessionData(w, d).exercises.find((e) => e.name === n || (e.movements || []).some((m) => m.name === n));
+  test('MODS: a one-off swap changes that session only; the load comes from his history for the new movement', () => {
+    startDraft();
+    const st = read(KEY); st.records['Walking Lunge_setlog'] = { date: '2027-01-05', sets: [{ wt: 24, reps: 10 }, { wt: 26, reps: 8 }] }; seed(KEY, st);
+    const r = app.yearAddMod({ w: 2, d: 4, op: 'swap', target: 'Romanian Deadlift', scope: 'once', to: { name: 'Walking Lunge', reps: 10, kg: 'auto', each: true } });
+    assert.ok(r.ok, r.problem);
+    const e = ex(2, 4, 'Walking Lunge');
+    // best e1RM = 26 x (1 + 8/30) = 32.9; at 10 reps = 24.7 -> 25
+    assert.equal(e.reps, '10 @ 25 kg each'); assert.equal(e.sets, 3, 'keeps the set count it replaced');
+    assert.ok(/In place of Romanian Deadlift/.test(e.note));
+    assert.ok(!ex(2, 4, 'Romanian Deadlift'), 'the RDL is gone that day');
+    assert.ok(ex(3, 4, 'Romanian Deadlift') && !ex(3, 4, 'Walking Lunge'), 'next week is untouched');
+  });
+  test('MODS: a standing swap runs from that session on, never before, and its load follows his maxes when there is no history', () => {
+    startDraft();
+    assert.ok(app.yearAddMod({ w: 3, d: 2, op: 'swap', target: 'Pendlay Row', scope: 'on', label: '19 Jan', to: { name: 'Chest-Supported DB Row', reps: 10, kg: 'auto', each: true, hint: { lift: 'bench', f: 0.3 } } }).ok);
+    assert.ok(ex(2, 2, 'Pendlay Row'), 'week 2 untouched');
+    const e3 = ex(3, 2, 'Chest-Supported DB Row'), e6 = ex(6, 2, 'Chest-Supported DB Row');
+    assert.ok(e3 && e6, 'week 3 and later are swapped');
+    const mv = e3.movements.find((m) => m.name === 'Chest-Supported DB Row');
+    // bench 125 x 0.3 x (38/30) / (40/30) = 35.6 -> 35
+    assert.equal(mv.reps, '10 @ 35 kg each');
+    assert.ok(e3.movements.some((m) => m.name === 'Band Pull-Apart'), 'the superset partner stays');
+  });
+  test('MODS: a main-lift variation keeps the set scheme and scales every set', () => {
+    startDraft();
+    const before = ex(2, 2, 'Bench Press').sets.map((x) => x.kg);
+    assert.ok(app.yearAddMod({ w: 2, d: 2, op: 'swap', target: 'Bench Press', to: { name: 'Close-Grip Bench Press', factor: 0.9 } }).ok);
+    const e = ex(2, 2, 'Close-Grip Bench Press');
+    assert.equal(e.format, 'percentage_sets');
+    assert.deepEqual(e.sets.map((x) => x.kg), before.map((k) => Math.round(k * 0.9 / 2.5) * 2.5));
+  });
+  test('MODS: edit, remove and a standing add on one weekday', () => {
+    startDraft();
+    assert.ok(app.yearAddMod({ w: 2, d: 2, op: 'edit', target: 'Strict Press', to: { sets: 3, reps: 8, kg: 45 } }).ok);
+    const sp = ex(2, 2, 'Strict Press');
+    assert.deepEqual(sp.sets.map((x) => [x.reps, x.kg]), [[8, 45], [8, 45], [8, 45]]);
+    assert.ok(app.yearAddMod({ w: 2, d: 2, op: 'remove', target: 'Rope Pushdown' }).ok);
+    const arms = ex(2, 2, 'EZ-Bar Curl');
+    assert.ok(arms && !ex(2, 2, 'Rope Pushdown') && arms.format === 'standard_sets', 'a superset down to one movement becomes a plain exercise');
+    assert.ok(app.yearAddMod({ w: 2, d: 6, op: 'add', scope: 'on', to: { name: 'Weighted Dips', sets: 3, reps: 8, kg: 10 } }).ok);
+    assert.ok(ex(2, 6, 'Weighted Dips') && ex(3, 6, 'Weighted Dips'), 'every Saturday from then on');
+    assert.ok(!ex(3, 2, 'Weighted Dips'), 'not other weekdays');
+  });
+  test('MODS: a session can become a library WOD, labelled on the calendar; undo puts it back', () => {
+    startDraft();
+    const r = app.yearAddMod({ w: 3, d: 1, op: 'wod', to: { id: 'wod-viking' } });
+    assert.ok(r.ok, r.problem);
+    const x = app.blabGetSessionData(3, 1);
+    assert.ok(/^WOD/.test(x.name) && x.conditioning.some((p) => p.spec && p.spec.id === 'wod-viking'));
+    assert.equal(app._yearDayLabel(3, 1), 'WOD \u2014 Viking');
+    assert.ok(app.yearUndoMod(r.id));
+    assert.ok(/^Recovery/.test(app.blabGetSessionData(3, 1).name));
+    assert.equal(app._yearDayLabel(3, 1), 'Recovery');
+  });
+  test('MODS: only the closed list of changes is accepted, and they live in the synced state', () => {
+    startDraft();
+    for (const bad of [{ w: 2, d: 2, op: 'eval', target: 'x' }, { w: 2, d: 2, op: 'swap', to: { name: 'A' } }, { w: 2, d: 2, op: 'swap', target: 'Bench Press', to: {} },
+                       { w: 60, d: 2, op: 'remove', target: 'Bench Press' }, { w: 2, d: 2, op: 'wod', to: { id: 'no-such' } }]) {
+      assert.equal(app.yearAddMod(bad).ok, false, JSON.stringify(bad));
+    }
+    assert.ok(app.yearAddMod({ w: 2, d: 2, op: 'remove', target: 'Weighted Pull-Up' }).ok);
+    assert.equal(read(KEY).draft.mods.length, 1, 'stored in blab state (mirrored to profiles.blab_state)');
+  });
   test('YEAR SWITCH: Jon onto the year — finished old sessions archived, the 2027 calendar written, maxes kept, once', () => {
     const JON = 'df7fc046-0dd6-4416-b0ce-44b55fa2fb8e', JK = 'blab_v1_' + JON;
     reset(); signIn(JON);

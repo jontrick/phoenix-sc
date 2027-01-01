@@ -3556,7 +3556,7 @@ var sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{
 });
 
 // ====== VERSION / CACHE BUST ======
-var APP_VERSION='4.9.481';
+var APP_VERSION='4.9.482';
 // v4.9.453 — Jon 1 Dec: "Need to fix the fact sonnet version retired". The model was hard-coded as
 // claude-sonnet-4-5 in 9 places (coach, core / WOD builders, peptide + nutrition helpers); it is now
 // one constant, so the next retirement is a one-line change. Calls go through the phoenix-coach
@@ -7718,8 +7718,163 @@ window.draftGetSessionData = function(week, day, s){
   if(s.draft && Array.isArray(s.draft.dropped) && s.draft.dropped.indexOf(week + ':' + day) >= 0) return null;   // v4.9.462
   var o = window._yearSession(week, day, s);   // v4.9.476 — the 2027 year plan
   o = window._draftInjurySwap(o, s, week);
-  return window._draftApplyCarry(o, week, day, s);
+  o = window._draftApplyCarry(o, week, day, s);
+  return window._yearApplyMods(o, week, day, s);   // v4.9.482 — his own changes, last, so they win
 };
+// ═══ v4.9.482 — PLAN CHANGES. Jon 1 Jan 2027: "how do i get everything i do here for changes and tweaks ...
+// in app?" → "build part one - also with set lists of alternatives and an option to ask - with the
+// alternatives having the ability to also give prescribed loads and reps based on all training data".
+// A change is DATA, applied over the generated year, never a rewrite of it:
+//   s.draft.mods = [{ id, at, w, d, scope:'once'|'on', op, target, to }]
+//   op  swap   — replace the exercise (or a superset movement) called `target` with `to`
+//       edit   — change sets / reps / kg / rest of `target`
+//       remove — drop `target`
+//       add    — add `to` at the end (scope 'on' = every session on that weekday from then on)
+//       wod    — the whole session becomes library WOD `to.id` (once only)
+//   scope once — that one session;  on — that session and every later one containing `target`.
+//   to.kg === 'auto' — the load is worked out when the session is built (_yearPrescribe), from his
+//   history for that movement, else his maxes, so a standing swap keeps progressing as he logs.
+// The list of ops is closed: nothing a change holds is ever run as code. Undo = remove the entry.
+var YEAR_MOD_OPS = ['swap', 'edit', 'remove', 'add', 'wod'];
+function _yearMods(s){ return (s && s.draft && Array.isArray(s.draft.mods)) ? s.draft.mods : []; }
+function _yearOrd(w, d){ return parseInt(w, 10) * 10 + parseInt(d, 10); }
+// Estimated 1RM from a set (Epley), and the load for a rep target from it.
+function _yearE1(wt, reps){ wt = parseFloat(wt); reps = parseInt(reps, 10); return (wt > 0 && reps > 0) ? wt * (1 + Math.min(reps, 15) / 30) : 0; }
+function _yearRepsOf(r){ var m = /(\d+)/.exec(String(r == null ? '' : r)); return m ? parseInt(m[1], 10) : 0; }
+// THE PRESCRIPTION. Load for `name` at `reps`: his own history for that movement first (best e1RM of the
+// last two logged sessions), else the last weight he typed, else hint = { lift, f } — f is the fraction of
+// that lift's max he would use for 8 reps. Returns { kg, from:'history'|'last'|'max'|'' }.
+window._yearPrescribe = function(name, reps, s, hint){
+  s = s || window.blabGetState();
+  var R = (s && s.records) || {}, r = _yearRepsOf(reps) || 8, best = 0;
+  [R[name + '_setlog'], R[name + '_setlog_prev']].forEach(function(b){
+    ((b && b.sets) || []).forEach(function(x){ var e = _yearE1(x && x.wt, x && x.reps); if(e > best) best = e; });
+  });
+  if(best > 0) return { kg: _draftR25(best / (1 + Math.min(r, 15) / 30)), from: 'history' };
+  var lw = parseFloat(R[name + '_wt']);
+  if(lw > 0) return { kg: lw, from: 'last' };
+  if(hint && hint.lift && hint.f){
+    var mx = _draftMax(s, hint.lift).kg;
+    if(mx > 0) return { kg: _draftR25(mx * hint.f * (1 + 8 / 30) / (1 + Math.min(r, 15) / 30)), from: 'max' };
+  }
+  return { kg: 0, from: '' };
+};
+function _yearModKg(to, s){
+  if(to.kg === 'auto'){ var p = window._yearPrescribe(to.name, to.reps, s, to.hint); return p.kg || 0; }
+  var k = parseFloat(to.kg); return k > 0 ? k : 0;
+}
+function _yearRepsWithKg(reps, kg, each){ return String(reps) + (kg ? ' @ ' + kg + ' kg' + (each ? ' each' : '') : ''); }
+function _yearBuildEx(to, s, why){
+  var kg = _yearModKg(to, s);
+  var o = { name: String(to.name), format: 'standard_sets', sets: parseInt(to.sets, 10) || 3,
+            reps: to.bodyweight ? String(to.reps) : _yearRepsWithKg(to.reps, kg, to.each), rest: parseInt(to.rest, 10) || 90,
+            note: (why ? why + ' ' : '') + (to.note || '') };
+  if(to.bodyweight) o.bodyweight = true;
+  o._mod = true;
+  return o;
+}
+// Does exercise `ex` carry `target` (its own name, or one of its superset movements)?
+function _yearHas(ex, target){
+  if(!ex) return false;
+  if(ex.name === target) return true;
+  return Array.isArray(ex.movements) && ex.movements.some(function(m){ return m && m.name === target; });
+}
+function _yearApplyOne(o, m, s){
+  var X = o.exercises || [], t = m.target, to = m.to || {}, i;
+  var why = m.scope === 'on' ? 'Your change (from ' + (m.label || 'then') + ').' : 'Your change for today.';
+  if(m.op === 'wod'){
+    var L = (typeof window.phxSessionById === 'function') ? window.phxSessionById(to.id) : null;
+    if(!L) return o;
+    var parts = [{ kind: 'check', title: 'Warm-up', presc: '8 min easy bike or row, then 2 easy rounds of the movements.', spec: null, alt: null },
+                 { kind: 'timed', title: L.name, presc: (L.movements || []).map(function(x){ return x.name + (x.detail ? ' \u2014 ' + x.detail : ''); }).join('. '), spec: L, alt: null },
+                 { kind: 'check', title: 'Cool-down \u2014 10 min', presc: '10 min easy bike, then stretch.', spec: null, alt: null }];
+    return Object.assign({}, o, { name: 'WOD \u2014 ' + L.name, duration_min: 40, conditioning: parts, _mod: true,
+      exercises: parts.map(function(p){ return { name: p.title, format: 'standard_sets', sets: 1, reps: p.spec ? 'For score' : 'Do it', note: p.presc }; }) });
+  }
+  if(m.op === 'add'){
+    if(X.some(function(e){ return e && e.name === to.name; })) return o;
+    return Object.assign({}, o, { exercises: X.concat([_yearBuildEx(to, s, why)]) });
+  }
+  for(i = 0; i < X.length; i++) if(_yearHas(X[i], t)) break;
+  if(i >= X.length) return o;   // not in this session: a standing change only touches sessions that have it
+  var ex = X[i], out = X.slice();
+  if(m.op === 'remove'){
+    if(Array.isArray(ex.movements) && ex.name !== t){
+      var left = ex.movements.filter(function(x){ return x && x.name !== t; });
+      out[i] = left.length === 1 ? { name: left[0].name, format: 'standard_sets', sets: ex.sets, reps: left[0].reps, rest: ex.rest, note: why + ' ' + t + ' removed.', bodyweight: !!left[0].bw, _mod: true }
+                                 : Object.assign({}, ex, { movements: left, name: left.map(function(x){ return x.name; }).join(' / '), _mod: true });
+    } else out.splice(i, 1);
+  } else if(m.op === 'swap'){
+    if(Array.isArray(ex.movements) && ex.name !== t){
+      var kg = _yearModKg(to, s);
+      var mv = ex.movements.map(function(x){ return (x && x.name === t) ? Object.assign({}, x, { name: to.name, reps: to.bodyweight ? String(to.reps) : _yearRepsWithKg(to.reps, kg, to.each), bw: !!to.bodyweight }) : x; });
+      out[i] = Object.assign({}, ex, { movements: mv, name: mv.map(function(x){ return x.name; }).join(' / '), note: why + ' ' + to.name + ' in place of ' + t + '. ' + (ex.note || ''), _mod: true });
+    } else if(ex.format === 'percentage_sets' && Array.isArray(ex.sets) && to.factor > 0){
+      // a main-lift variation keeps the set scheme; each set's load scales by the variation's factor
+      out[i] = Object.assign({}, ex, { name: to.name, _mod: true, note: why + ' ' + to.name + ' in place of ' + t + '. ' + (to.note || ''),
+        sets: ex.sets.map(function(x){ return Object.assign({}, x, { kg: x.kg ? _draftR25(x.kg * to.factor) : x.kg, pct: null }); }) });
+    } else {
+      var b = _yearBuildEx(Object.assign({ sets: (typeof ex.sets === 'number' ? ex.sets : (Array.isArray(ex.sets) ? ex.sets.length : 3)), rest: ex.rest }, to), s, why + ' In place of ' + t + '.');
+      out[i] = b;
+    }
+  } else if(m.op === 'edit'){
+    var e2 = Object.assign({}, ex, { _mod: true, note: why + ' ' + (ex.note || '') });
+    if(to.rest) e2.rest = parseInt(to.rest, 10) || e2.rest;
+    if(Array.isArray(ex.sets)){
+      var ss = ex.sets.slice(), n = parseInt(to.sets, 10);
+      if(n > 0){ while(ss.length > n) ss.pop(); while(ss.length < n) ss.push(Object.assign({}, ss[ss.length - 1], { amrap: false })); }
+      e2.sets = ss.map(function(x){ var y = Object.assign({}, x); if(to.reps) y.reps = _yearRepsOf(to.reps) || y.reps; if(parseFloat(to.kg) > 0){ y.kg = parseFloat(to.kg); y.pct = null; } return y; });
+    } else {
+      if(parseInt(to.sets, 10) > 0) e2.sets = parseInt(to.sets, 10);
+      if(to.reps || parseFloat(to.kg) > 0){
+        var base = String(ex.reps == null ? '' : ex.reps).replace(/\s*@.*$/, '');
+        e2.reps = e2.bodyweight ? String(to.reps || base) : _yearRepsWithKg(to.reps || base, parseFloat(to.kg) || parseFloat((/@\s*([\d.]+)/.exec(String(ex.reps)) || [])[1]) || 0, /each/.test(String(ex.reps)));
+      }
+    }
+    out[i] = e2;
+  }
+  return Object.assign({}, o, { exercises: out });
+}
+window._yearApplyMods = function(o, w, d, s){
+  if(!o) return o;
+  var ord = _yearOrd(w, d);
+  _yearMods(s).forEach(function(m){
+    if(!m || YEAR_MOD_OPS.indexOf(m.op) < 0) return;
+    var mo = _yearOrd(m.w, m.d);
+    var hit = m.scope === 'on' ? (ord >= mo && (m.op !== 'add' || parseInt(m.d, 10) === parseInt(d, 10)))
+                               : ord === mo;
+    if(m.op === 'wod' && ord !== mo) hit = false;
+    if(hit) o = _yearApplyOne(o, m, s);
+  });
+  return o;
+};
+// Validate and store one change. Returns { ok, id } or { ok:false, problem }.
+window.yearAddMod = function(m){
+  var s = window.blabGetState();
+  if(!s || s.programme !== 'draft' || !s.draft) return { ok: false, problem: 'No plan to change.' };
+  if(!m || YEAR_MOD_OPS.indexOf(m.op) < 0) return { ok: false, problem: 'Not a change the app can make.' };
+  var w = parseInt(m.w, 10), d = parseInt(m.d, 10);
+  if(!(w >= 1 && w <= 52 && d >= 1 && d <= 7)) return { ok: false, problem: 'That day is not in the plan.' };
+  var to = m.to || {};
+  if(m.op !== 'add' && m.op !== 'wod' && !m.target) return { ok: false, problem: 'Which exercise?' };
+  if((m.op === 'swap' || m.op === 'add') && !String(to.name || '').trim()) return { ok: false, problem: 'Swap it for what?' };
+  if(m.op === 'wod' && !(typeof window.phxSessionById === 'function' && window.phxSessionById(to.id))) return { ok: false, problem: 'That WOD is not in the library.' };
+  var clean = { id: 'm' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36), at: new Date().toISOString(),
+                w: w, d: d, scope: (m.scope === 'on' && m.op !== 'wod') ? 'on' : 'once', op: m.op, target: m.target ? String(m.target) : null,
+                to: JSON.parse(JSON.stringify(to)), why: String(m.why || '').slice(0, 300), label: m.label || null, src: m.src || 'app' };
+  s.draft.mods = _yearMods(s).concat([clean]);
+  window.blabSaveState(s);
+  return { ok: true, id: clean.id };
+};
+window.yearUndoMod = function(id){
+  var s = window.blabGetState(); if(!s || !s.draft) return false;
+  var before = _yearMods(s).length;
+  s.draft.mods = _yearMods(s).filter(function(m){ return m && m.id !== id; });
+  if(s.draft.mods.length === before) return false;
+  window.blabSaveState(s);
+  return true;
+};
+window.yearListMods = function(){ return _yearMods(window.blabGetState()).slice(); };
 // v4.9.448 — PUSH TESTING BACK. Jon 24 Nov: "I'm going to have to put back the re testing as I am
 // concerned about the pec/shoulder ... push testing 2 weeks ... how can I manage this in app -
 // important if I ever want to commercialise this". He chose: the gap repeats Week 5; ALL remaining
@@ -7936,6 +8091,11 @@ window._yearReconcileDays = function(){
 window._yearDayLabel = function(w, d){
   var P = window._yearPhase(w); if(!P) return '';
   w = parseInt(w, 10); d = parseInt(d, 10);
+  try {   // v4.9.482 — a session he turned into a WOD is labelled as one
+    var wm = _yearMods(window.blabGetState()).filter(function(m){ return m && m.op === 'wod' && parseInt(m.w, 10) === w && parseInt(m.d, 10) === d; }).pop();
+    var WL = wm && typeof window.phxSessionById === 'function' ? window.phxSessionById(wm.to && wm.to.id) : null;
+    if(WL) return 'WOD \u2014 ' + WL.name;
+  } catch(_e){}
   if(P.test){
     if(d === 6) return 'Test ' + P.test + ' \u2014 Squat, Clean, Bench';
     if(d === 7) return 'Test ' + P.test + ' \u2014 Deadlift, Press, Reps';

@@ -868,3 +868,18 @@ Spec: Claude Doc "Jon — 2027 Training Year (Strength + Shred)" (claude.ai/arti
   therefore progresses as he logs. Main-lift variation swaps keep the set scheme, each set × `to.factor`.
 - A `wod` change relabels the calendar day (`_yearDayLabel`). No UI yet — v4.9.483 adds the swap sheet.
 - Tests: 6 MODS tests (5 proved red with `_yearApplyMods` disabled; the closed-list test guards `yearAddMod`).
+
+### v4.9.483 — Alternatives lists + Change session screen (Jon, 1 Jan 2027)
+- `YEAR_SWAPS`: 19 groups matched by name (bench, squat, deadlift, clean, OHP, rows, vertical pull, horizontal
+  press, hip, lunge, hinge, hamstring, adductor, curl, triceps, delts, core, carry, jump). Each option: `factor`
+  (main-lift variation), `kg` (fixed kit: 30 kg farmers, 25 kg sandbag, 24 kg KB) or `hint {lift, f}`. No rings,
+  dead bugs or wide grip (test-guarded). Every lift-day exercise of the year has a group (test-guarded).
+- `yearAlternatives(name, w, d)` → options with the line he sees ("4 × 8 @ 37.5 kg each · from your bench max" /
+  "· from your last sessions") and the ready `to` for `yearAddMod`. Main-lift variations use his history for the
+  variation when there is any (factor = history ÷ planned top).
+- `yearOpenChanges(w, d)`: overlay — Swap (sheet → alternatives → "Just this session" / "From now on"), Remove,
+  "Make this session a WOD" (library WODs, once), Your changes with Undo. Entry: "Change session" under Start on the
+  Today card. Browser-checked: swap stored, CHANGED tag on the swapped movement only, session renders the new row
+  with its load ("A: 8 @ 40 kg each").
+- Noticed, not fixed: the session header still reads "DRAFT WEEK 2 DAY 2"; the plan menu still says "switch back to
+  BLAB" (logged 1 Jan). Both cosmetic.

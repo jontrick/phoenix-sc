@@ -5798,6 +5798,37 @@ export default function ({ test, assert, app, signIn, seed, read, reset }) {
     assert.ok(app.yearAddMod({ w: 2, d: 2, op: 'remove', target: 'Weighted Pull-Up' }).ok);
     assert.equal(read(KEY).draft.mods.length, 1, 'stored in blab state (mirrored to profiles.blab_state)');
   });
+  test('SWAPS: every lift-day exercise of the year has a set list of alternatives, none banned', () => {
+    startDraft();
+    const miss = new Set();
+    for (const e of app.yearSchedule().sessions) {
+      const x = app.blabGetSessionData(e.blabWeek, e.blabDay);
+      if (!x || x.conditioning) continue;
+      for (const ex of x.exercises) {
+        if (ex.guidedSpec || ex.result_capture || ex.format === 'max_reps_sets' || /Test$|Warm-up|Primer/.test(ex.name)) continue;
+        const ns = (ex.movements && ex.movements.length) ? ex.movements.map((m) => m.name) : [ex.name];
+        for (const n of ns) if (!app._yearSwapGroup(n)) miss.add(n);
+      }
+    }
+    assert.deepEqual([...miss], [], 'exercises with no alternatives');
+    const all = app.YEAR_SWAPS.flatMap((g) => g.opts.map((o) => o.name)).join(' | ');
+    assert.ok(!/\bring\b|dead bug|wide grip/i.test(all), all);
+  });
+  test('SWAPS: each alternative comes with sets, reps and a load from his data — history first, then his maxes', () => {
+    startDraft();
+    const alts = app.yearAlternatives('Pendlay Row', 2, 2);
+    const cs = alts.find((a) => a.name === 'Chest-Supported DB Row');
+    assert.equal(cs.line, '4 \u00d7 8 @ 37.5 kg each \u00b7 from your bench max');   // 125 x .3 at 8 reps
+    assert.ok(!alts.some((a) => a.name === 'Pendlay Row'), 'not itself');
+    const st = read(KEY); st.records['One-Arm DB Row_setlog'] = { date: '2027-01-05', sets: [{ wt: 40, reps: 10 }] }; seed(KEY, st);
+    const oa = app.yearAlternatives('Pendlay Row', 2, 2).find((a) => a.name === 'One-Arm DB Row');
+    assert.equal(oa.line, '4 \u00d7 8 @ 42.5 kg each \u00b7 from your last sessions');   // 40 x 40/30 / 38/30 = 42.1
+    const bench = app.yearAlternatives('Bench Press', 2, 2).find((a) => a.name === 'Floor Press');
+    assert.ok(/^\d+ sets as planned \u00b7 top \d/.test(bench.line) && bench.to.factor === 0.9, bench.line);
+    // choosing it stores exactly that change, and the session shows the same load the list promised
+    assert.ok(app.yearAddMod({ w: 2, d: 2, op: 'swap', target: 'Pendlay Row', to: cs.to }).ok);
+    assert.equal(ex(2, 2, 'Chest-Supported DB Row').movements.find((m) => m.name === 'Chest-Supported DB Row').reps, '8 @ 37.5 kg each');
+  });
   test('YEAR SWITCH: Jon onto the year — finished old sessions archived, the 2027 calendar written, maxes kept, once', () => {
     const JON = 'df7fc046-0dd6-4416-b0ce-44b55fa2fb8e', JK = 'blab_v1_' + JON;
     reset(); signIn(JON);

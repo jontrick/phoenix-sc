@@ -3556,7 +3556,7 @@ var sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{
 });
 
 // ====== VERSION / CACHE BUST ======
-var APP_VERSION='4.9.482';
+var APP_VERSION='4.9.483';
 // v4.9.453 — Jon 1 Dec: "Need to fix the fact sonnet version retired". The model was hard-coded as
 // claude-sonnet-4-5 in 9 places (coach, core / WOD builders, peptide + nutrition helpers); it is now
 // one constant, so the next retirement is a one-line change. Calls go through the phoenix-coach
@@ -7807,7 +7807,7 @@ function _yearApplyOne(o, m, s){
   } else if(m.op === 'swap'){
     if(Array.isArray(ex.movements) && ex.name !== t){
       var kg = _yearModKg(to, s);
-      var mv = ex.movements.map(function(x){ return (x && x.name === t) ? Object.assign({}, x, { name: to.name, reps: to.bodyweight ? String(to.reps) : _yearRepsWithKg(to.reps, kg, to.each), bw: !!to.bodyweight }) : x; });
+      var mv = ex.movements.map(function(x){ return (x && x.name === t) ? Object.assign({}, x, { name: to.name, reps: to.bodyweight ? String(to.reps) : _yearRepsWithKg(to.reps, kg, to.each), bw: !!to.bodyweight, _mod: true }) : x; });
       out[i] = Object.assign({}, ex, { movements: mv, name: mv.map(function(x){ return x.name; }).join(' / '), note: why + ' ' + to.name + ' in place of ' + t + '. ' + (ex.note || ''), _mod: true });
     } else if(ex.format === 'percentage_sets' && Array.isArray(ex.sets) && to.factor > 0){
       // a main-lift variation keeps the set scheme; each set's load scales by the variation's factor
@@ -7875,6 +7875,238 @@ window.yearUndoMod = function(id){
   return true;
 };
 window.yearListMods = function(){ return _yearMods(window.blabGetState()).slice(); };
+// ═══ v4.9.483 — THE SET LISTS OF ALTERNATIVES. Each group is matched by name; each option carries how its
+// load is found: factor (main-lift variation: every set x factor), kg (fixed kit: his 30 kg farmers DBs,
+// 25 kg sandbag, 24 kg KB), or hint {lift, f} for _yearPrescribe (f = fraction of that max for 8 reps).
+// His own history for the option always wins over the hint. No rings, no dead bugs, no wide grip.
+var YEAR_SWAPS = [
+  { id:'bench', re:/^(Bench Press|Paused Bench|Close-Grip Bench|Floor Press|Speed Bench)/i, opts:[
+    { name:'Close-Grip Bench Press', factor:0.92, note:'Hands just inside shoulder width.' },
+    { name:'Floor Press', factor:0.9, note:'Pause each rep with the elbows on the floor.' },
+    { name:'Paused Bench Press (2 s)', factor:0.9, note:'Two-second pause on the chest.' },
+    { name:'Incline Bench Press', factor:0.8, note:'Low incline, medium grip.' },
+    { name:'DB Bench Press', factor:0.38, each:true, note:'Dumbbells, load is each hand.' } ] },
+  { id:'squat', re:/^(Back Squat|Pause Squat|Box Squat|Front Squat|Tempo Squat|Pin Squat)/i, opts:[
+    { name:'Front Squat', factor:0.8, note:'Elbows high, upright.' },
+    { name:'Box Squat (parallel)', factor:0.9, note:'Sit back to the box, pause, drive up.' },
+    { name:'Pause Squat (3 s)', factor:0.85, note:'Three-second pause in the hole.' },
+    { name:'Tempo Squat (5 s down)', factor:0.8, note:'Five seconds down, fast up.' } ] },
+  { id:'dead', re:/^(Deadlift|Speed Deadlift|Trap-Bar Deadlift|Rack Pull|Deficit Deadlift)/i, opts:[
+    { name:'Trap-Bar Deadlift', factor:1.0, note:'High or low handles, same effort.' },
+    { name:'Deficit Deadlift (2 in)', factor:0.88, note:'Standing on a 2-inch plate.' },
+    { name:'Rack Pull (below knee)', factor:1.05, note:'Pins just below the knee.' },
+    { name:'Romanian Deadlift', factor:0.65, note:'Bar close, hips back, no lockout grind.' } ] },
+  { id:'clean', re:/^(Power Clean|Hang Clean|Hang Power Clean)/i, opts:[
+    { name:'Hang Power Clean', factor:0.9, note:'From just above the knee.' },
+    { name:'DB Snatch', factor:0.3, each:true, note:'One arm at a time; load is the dumbbell.' },
+    { name:'KB Swing \u2014 Explosive', kg:24, reps:10, note:'Snap the hips. 24 kg kettlebell.' } ] },
+  { id:'ohp', re:/^(Strict Press|Push Press|Overhead Press|Military|Standing DB Military)/i, opts:[
+    { name:'Push Press', factor:1.15, note:'Short dip, big drive.' },
+    { name:'Seated DB Shoulder Press', factor:0.36, each:true, note:'Load is each hand.' },
+    { name:'Arnold Press', factor:0.3, each:true, note:'Load is each hand.' },
+    { name:'Half-Kneeling One-Arm DB Press', factor:0.34, each:true, note:'Load is the dumbbell.' } ] },
+  { id:'row', re:/Row\b|Face Pull/i, opts:[
+    { name:'Pendlay Row', hint:{ lift:'bench', f:0.6 } },
+    { name:'Chest-Supported DB Row', each:true, hint:{ lift:'bench', f:0.3 } },
+    { name:'One-Arm DB Row', each:true, hint:{ lift:'bench', f:0.34 } },
+    { name:'Seated Cable Row', hint:{ lift:'bench', f:0.55 } },
+    { name:'Inverted Row', bw:true } ] },
+  { id:'vpull', re:/Pull-Up|Chin-Up|Pulldown/i, opts:[
+    { name:'Lat Pulldown', hint:{ lift:'bench', f:0.55 } },
+    { name:'Neutral-Grip Pulldown', hint:{ lift:'bench', f:0.55 } },
+    { name:'Chin-Up', bw:true },
+    { name:'Neutral-Grip Pull-Up', bw:true } ] },
+  { id:'hpress', re:/DB Press|Incline DB|Flat DB|Dips|Push-Up/i, opts:[
+    { name:'DB Bench Press', each:true, hint:{ lift:'bench', f:0.32 } },
+    { name:'Incline DB Press', each:true, hint:{ lift:'bench', f:0.28 } },
+    { name:'Dips', bw:true, note:'Bar dips. Add load with the belt when 12 is easy.' },
+    { name:'Push-Up', bw:true } ] },
+  { id:'hip', re:/Hip Thrust|Glute Bridge|Pull-Through/i, opts:[
+    { name:'Barbell Hip Thrust', hint:{ lift:'squat', f:0.75 } },
+    { name:'Barbell Glute Bridge', hint:{ lift:'squat', f:0.6 } },
+    { name:'Cable Pull-Through', hint:{ lift:'deadlift', f:0.3 } },
+    { name:'Walking Lunge', each:true, hint:{ lift:'squat', f:0.16 } } ] },
+  { id:'lunge', re:/Lunge|Split Squat|Step-Up|Goblet/i, opts:[
+    { name:'Walking Lunge', each:true, hint:{ lift:'squat', f:0.16 } },
+    { name:'Reverse Lunge', each:true, hint:{ lift:'squat', f:0.17 } },
+    { name:'Bulgarian Split Squat', each:true, hint:{ lift:'squat', f:0.15 } },
+    { name:'Goblet Squat', hint:{ lift:'squat', f:0.25 } } ] },
+  { id:'hinge', re:/Romanian|\bRDL\b|Good Morning|Back Extension|KB Swing/i, opts:[
+    { name:'Romanian Deadlift', hint:{ lift:'deadlift', f:0.5 } },
+    { name:'Good Morning', hint:{ lift:'squat', f:0.35 } },
+    { name:'Single-Leg RDL', each:true, hint:{ lift:'deadlift', f:0.17 } },
+    { name:'Cable Pull-Through', hint:{ lift:'deadlift', f:0.3 } },
+    { name:'KB Swing', kg:24, reps:15 } ] },
+  { id:'ham', re:/Nordic|Leg Curl|Hamstring Curl|Glute-Ham/i, opts:[
+    { name:'Lying Leg Curl', hint:{ lift:'deadlift', f:0.22 } },
+    { name:'Seated Leg Curl', hint:{ lift:'deadlift', f:0.25 } },
+    { name:'Single-Leg RDL', each:true, hint:{ lift:'deadlift', f:0.17 } } ] },
+  { id:'adduct', re:/Copenhagen|Adductor/i, opts:[
+    { name:'Copenhagen Plank', bw:true, reps:'20 s / side' },
+    { name:'Adductor Machine', hint:{ lift:'squat', f:0.4 } },
+    { name:'Wide-Stance Goblet Hold', hint:{ lift:'squat', f:0.25 }, reps:'30 s' } ] },
+  { id:'curl', re:/Curl\b/i, opts:[
+    { name:'EZ-Bar Curl', hint:{ lift:'bench', f:0.3 } },
+    { name:'DB Hammer Curl', each:true, hint:{ lift:'bench', f:0.13 } },
+    { name:'Cable Curl', hint:{ lift:'bench', f:0.25 } },
+    { name:'Incline DB Curl', each:true, hint:{ lift:'bench', f:0.1 } } ] },
+  { id:'tri', re:/Pushdown|Extension|Skull/i, opts:[
+    { name:'Rope Pushdown', hint:{ lift:'bench', f:0.22 } },
+    { name:'Overhead Cable Extension', hint:{ lift:'bench', f:0.2 } },
+    { name:'EZ-Bar Skull Crusher', hint:{ lift:'bench', f:0.25 } },
+    { name:'Dips', bw:true } ] },
+  { id:'delt', re:/Lateral Raise|Front Raise|Rear Delt|Band Pull-Apart/i, opts:[
+    { name:'DB Lateral Raise', each:true, hint:{ lift:'press', f:0.14 } },
+    { name:'Cable Lateral Raise', each:true, hint:{ lift:'press', f:0.09 } },
+    { name:'Face Pull', hint:{ lift:'bench', f:0.2 } },
+    { name:'Band Pull-Apart', bw:true, note:'Band colour in the notes.' } ] },
+  { id:'core', re:/Crunch|Leg Raise|Ab Wheel|Sit-Up|Pallof|Plank|Wood Chop|Rotation/i, opts:[
+    { name:'Cable Crunch', hint:{ lift:'bench', f:0.4 } },
+    { name:'Hanging Leg Raise', bw:true },
+    { name:'Ab Wheel Rollout', bw:true },
+    { name:'Pallof Press', each:true, hint:{ lift:'bench', f:0.12 } },
+    { name:'Decline Weighted Sit-Up', kg:10 } ] },
+  { id:'carry', re:/Carry|Farmers/i, opts:[
+    { name:'Farmers Carry', kg:30, each:true, reps:'4 \u00d7 25 m', note:'30 kg each hand.' },
+    { name:'Sandbag Carry', kg:25, reps:'4 \u00d7 25 m', note:'25 kg sandbag, bear hug.' },
+    { name:'Suitcase Carry', kg:30, reps:'2 \u00d7 25 m / side', note:'One 30 kg dumbbell.' } ] },
+  { id:'jump', re:/Box Jump|Broad Jump|Scoop Toss|Slam/i, opts:[
+    { name:'Box Jump', bw:true, reps:3, note:'Log the box height (inches).' },
+    { name:'Broad Jump', bw:true, reps:2 },
+    { name:'Med Ball Scoop Toss', bw:true, reps:3, note:'Ball weight in the notes.' },
+    { name:'KB Swing \u2014 Explosive', kg:24, reps:8 } ] }
+];
+window._yearSwapGroup = function(name){
+  for(var i = 0; i < YEAR_SWAPS.length; i++) if(YEAR_SWAPS[i].re.test(name || '')) return YEAR_SWAPS[i];
+  return null;
+};
+// The options for `name` as it stands in session (w, d): each with its ready-made change `to` and the
+// line he sees ("3 x 10 @ 35 kg each - from your bench max"). The current exercise is left out.
+window.yearAlternatives = function(name, w, d, s){
+  s = s || window.blabGetState();
+  var g = window._yearSwapGroup(name); if(!g) return [];
+  var x = window.blabGetSessionData(w, d) || { exercises: [] }, ex = null, mv = null;
+  (x.exercises || []).forEach(function(e){ if(!e) return; if(e.name === name) ex = e; (e.movements || []).forEach(function(m){ if(m && m.name === name){ ex = e; mv = m; } }); });
+  if(!ex) return [];
+  var sets = typeof ex.sets === 'number' ? ex.sets : (Array.isArray(ex.sets) ? ex.sets.length : 3);
+  var reps = mv ? _yearRepsOf(mv.reps) : (Array.isArray(ex.sets) ? (ex.sets[ex.sets.length - 1] || {}).reps : _yearRepsOf(ex.reps));
+  reps = reps || 8;
+  var main = !mv && ex.format === 'percentage_sets' && Array.isArray(ex.sets);
+  var top = main ? ex.sets.reduce(function(a, z){ return Math.max(a, parseFloat(z && z.kg) || 0); }, 0) : 0;
+  var SRC = { history: 'from your last sessions', last: 'your last weight', max: '' };
+  return g.opts.filter(function(o){ return o.name !== name; }).map(function(o){
+    var to = { name: o.name, note: o.note || '' }, line = '', r = o.reps != null ? o.reps : reps;
+    if(o.factor && main){
+      to.factor = o.factor;
+      var hist = window._yearPrescribe(o.name, (ex.sets[ex.sets.length - 1] || {}).reps || reps, s, null);
+      if(hist.from === 'history' && top){ to.factor = Math.max(0.2, Math.min(1.3, hist.kg / top)); }
+      line = ex.sets.length + ' sets as planned \u00b7 top ' + _draftR25(top * to.factor) + ' kg' + (o.each ? ' each' : '') + (hist.from === 'history' ? ' \u00b7 from your last sessions' : ' \u00b7 ' + Math.round(o.factor * 100) + '% of the planned load');
+      return { name: o.name, line: line, to: to };
+    }
+    to.reps = r; to.each = !!o.each; to.sets = sets;
+    if(o.bw){ to.bodyweight = true; line = sets + ' \u00d7 ' + r + ' \u00b7 bodyweight'; }
+    else if(o.kg){ to.kg = o.kg; line = sets + ' \u00d7 ' + r + ' @ ' + o.kg + ' kg' + (o.each ? ' each' : ''); }
+    else {
+      var hint = o.hint || (o.factor ? { lift: { bench:'bench', squat:'squat', dead:'deadlift', clean:'clean', ohp:'press' }[g.id], f: o.factor * 0.75 } : null);
+      var pr = window._yearPrescribe(o.name, r, s, hint);
+      to.kg = 'auto'; to.hint = hint;
+      line = sets + ' \u00d7 ' + r + (pr.kg ? ' @ ' + pr.kg + ' kg' + (o.each ? ' each' : '') : '') + (SRC[pr.from] ? ' \u00b7 ' + SRC[pr.from] : (pr.from === 'max' ? ' \u00b7 from your ' + hint.lift + ' max' : ''));
+    }
+    return { name: o.name, line: line, to: to };
+  });
+};
+function _yearEsc(t){ return String(t == null ? '' : t).replace(/[&<>"]/g, function(c){ return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]; }); }
+function _yearDateOf(w, d){ var e = ((window.blabCalGet() || {}).sessions || []).filter(function(x){ return x && x.blabWeek === w && x.blabDay === d; })[0]; return e ? e.scheduledDate : ''; }
+function _yearNiceDate(iso){ if(!iso) return ''; var t = new Date(iso + 'T12:00:00'); return ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][t.getDay()] + ' ' + t.getDate() + ' ' + ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][t.getMonth()]; }
+function _yearModLine(m){
+  var t = m.to || {}, when = m.scope === 'on' ? 'from ' + (m.label || 'then') + ' on' : 'this session';
+  if(m.op === 'swap') return t.name + ' in place of ' + m.target + ' \u00b7 ' + when;
+  if(m.op === 'remove') return m.target + ' removed \u00b7 ' + when;
+  if(m.op === 'add') return t.name + ' added \u00b7 ' + (m.scope === 'on' ? 'every ' + ['', 'Mon','Tue','Wed','Thu','Fri','Sat','Sun'][m.d] + ' from ' + (m.label || 'then') : when);
+  if(m.op === 'edit') return m.target + ' changed (' + [t.sets ? t.sets + ' sets' : '', t.reps ? t.reps + ' reps' : '', t.kg ? t.kg + ' kg' : '', t.rest ? t.rest + ' s rest' : ''].filter(Boolean).join(', ') + ') \u00b7 ' + when;
+  if(m.op === 'wod') { var L = window.phxSessionById && window.phxSessionById(t.id); return 'Session is the ' + (L ? L.name : 'WOD') + ' WOD'; }
+  return m.op;
+}
+// Changes that touch session (w, d): its own, and standing ones from before it.
+window.yearModsFor = function(w, d){
+  var o = _yearOrd(w, d);
+  return window.yearListMods().filter(function(m){ return m && (_yearOrd(m.w, m.d) === o || (m.scope === 'on' && _yearOrd(m.w, m.d) < o && (m.op !== 'add' || m.d === d))); });
+};
+// THE CHANGE SCREEN: every exercise with a Swap and Remove; his changes with Undo; WOD swap for a whole day.
+window.yearOpenChanges = function(w, d){
+  w = parseInt(w, 10); d = parseInt(d, 10);
+  var old = document.getElementById('phx-year-changes'); if(old) old.remove();
+  var x = window.blabGetSessionData(w, d); if(!x) return;
+  var iso = _yearDateOf(w, d), label = _yearNiceDate(iso) || ('Week ' + w);
+  var ov = document.createElement('div');
+  ov.id = 'phx-year-changes';
+  ov.style.cssText = 'position:fixed;inset:0;background:var(--bg);z-index:9600;overflow-y:auto;padding:0 0 40px;';
+  var rows = [];
+  (x.exercises || []).forEach(function(e){
+    if(!e || !e.name) return;
+    var names = (e.movements && e.movements.length) ? e.movements.map(function(m){ return { n: m.name, p: m.reps, c: !!m._mod || (e._mod && !e.movements.some(function(z){ return z && z._mod; })) }; }) : [{ n: e.name, p: null, c: !!e._mod }];
+    names.forEach(function(it){
+      var presc = it.p != null ? String(it.p) : (Array.isArray(e.sets) ? e.sets.length + ' sets \u00b7 top ' + e.sets.reduce(function(a, z){ return Math.max(a, parseFloat(z && z.kg) || 0); }, 0) + ' kg' : (e.sets ? e.sets + ' \u00d7 ' : '') + (e.reps == null ? '' : e.reps));
+      var canSwap = !!window._yearSwapGroup(it.n) && !x.conditioning;
+      rows.push('<div style="display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--border);">' +
+        '<div style="flex:1;min-width:0;"><div style="font-family:var(--font-d);font-size:15px;font-weight:700;color:var(--text);">' + _yearEsc(it.n) + (it.c ? ' <span style="font-size:10px;color:var(--gold);letter-spacing:1px;">CHANGED</span>' : '') + '</div>' +
+        '<div style="font-size:12px;color:var(--text3);margin-top:2px;">' + _yearEsc(presc) + '</div></div>' +
+        (canSwap ? '<button data-yc="swap" data-n="' + _yearEsc(it.n) + '" style="padding:8px 12px;background:var(--gold);color:#000;border:none;border-radius:var(--radius);font-family:var(--font-d);font-weight:800;font-size:12px;letter-spacing:1px;text-transform:uppercase;">Swap</button>' : '') +
+        (!x.conditioning ? '<button data-yc="remove" data-n="' + _yearEsc(it.n) + '" style="padding:8px 10px;background:transparent;color:var(--text3);border:1px solid var(--border2);border-radius:var(--radius);font-family:var(--font-d);font-size:12px;letter-spacing:1px;text-transform:uppercase;">Remove</button>' : '') +
+        '</div>');
+    });
+  });
+  var mods = window.yearModsFor(w, d);
+  var modHtml = mods.length ? mods.map(function(m){
+    return '<div style="display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--border);"><div style="flex:1;font-size:13px;color:var(--text2);">' + _yearEsc(_yearModLine(m)) + '</div>' +
+      '<button data-yc="undo" data-id="' + _yearEsc(m.id) + '" style="padding:7px 12px;background:transparent;color:var(--gold);border:1px solid var(--gold);border-radius:var(--radius);font-family:var(--font-d);font-size:12px;letter-spacing:1px;text-transform:uppercase;">Undo</button></div>';
+  }).join('') : '<div style="padding:10px 14px;font-size:13px;color:var(--text3);">No changes yet.</div>';
+  ov.innerHTML =
+    '<div style="display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid var(--border);background:var(--bg2);position:sticky;top:0;z-index:2;">' +
+      '<button data-yc="close" style="width:36px;height:36px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);font-size:18px;">\u2039</button>' +
+      '<div style="flex:1;"><div style="font-family:var(--font-d);font-size:11px;letter-spacing:3px;text-transform:uppercase;color:var(--gold);">Change session \u00b7 ' + _yearEsc(label) + '</div>' +
+      '<div style="font-family:var(--font-d);font-size:17px;font-weight:900;text-transform:uppercase;color:var(--text);">' + _yearEsc(x.name) + '</div></div></div>' +
+    '<div id="phx-yc-ask"></div>' +
+    '<div style="font-family:var(--font-d);font-size:10px;letter-spacing:3px;text-transform:uppercase;color:var(--text3);padding:16px 14px 6px;">Exercises</div>' + rows.join('') +
+    '<div style="padding:12px 14px;"><button data-yc="wod" style="width:100%;padding:12px;background:transparent;color:var(--text);border:1px dashed var(--border2);border-radius:var(--radius);font-family:var(--font-d);font-size:13px;letter-spacing:2px;text-transform:uppercase;">Make this session a WOD</button></div>' +
+    '<div style="font-family:var(--font-d);font-size:10px;letter-spacing:3px;text-transform:uppercase;color:var(--text3);padding:16px 14px 6px;">Your changes</div>' + modHtml;
+  document.body.appendChild(ov);
+  if(typeof window._yearMountAsk === 'function') window._yearMountAsk(w, d);
+  var refresh = function(){ window.yearOpenChanges(w, d); if(typeof renderTodayScreen === 'function') try { renderTodayScreen(); } catch(_e){} };
+  var scopeThen = function(title, make){
+    _phxOpenBottomSheet({ title: title, subtitle: 'How long for?',
+      options: [{ value: 'once', label: 'Just this session', sub: label }, { value: 'on', label: 'From now on', sub: 'This session and every later one that has it' }],
+      onSelect: function(v){ var r = window.yearAddMod(make(v)); if(!r.ok) window._yearSay(r.problem); refresh(); } });
+  };
+  ov.onclick = function(ev){
+    var b = ev.target.closest ? ev.target.closest('[data-yc]') : null; if(!b) return;
+    var k = b.getAttribute('data-yc'), n = b.getAttribute('data-n');
+    if(k === 'close'){ ov.remove(); return; }
+    if(k === 'undo'){ window.yearUndoMod(b.getAttribute('data-id')); refresh(); return; }
+    if(k === 'remove'){ scopeThen('Remove ' + n, function(v){ return { w: w, d: d, op: 'remove', target: n, scope: v, label: label }; }); return; }
+    if(k === 'swap'){
+      var alts = window.yearAlternatives(n, w, d);
+      _phxOpenBottomSheet({ title: 'Swap ' + n + ' \u00b7 loads from your training data', subtitle: 'Pick the replacement',
+        options: alts.map(function(a, i){ return { value: i, label: _yearEsc(a.name), sub: _yearEsc(a.line) }; }),
+        onSelect: function(i){ var a = alts[i]; scopeThen(a.name + ' for ' + n, function(v){ return { w: w, d: d, op: 'swap', target: n, scope: v, label: label, to: a.to }; }); } });
+      return;
+    }
+    if(k === 'wod'){
+      var lib = (typeof PHX_LIB !== 'undefined' ? PHX_LIB : []).filter(function(L){ return L && L.cat === 'WOD' && !L.hidden; });
+      _phxOpenBottomSheet({ title: 'Make it a WOD', subtitle: label + ' only',
+        options: lib.map(function(L){ return { value: L.id, label: _yearEsc(L.name), sub: _yearEsc(L.format || '') }; }),
+        onSelect: function(id){ var r = window.yearAddMod({ w: w, d: d, op: 'wod', to: { id: id }, label: label }); if(!r.ok) window._yearSay(r.problem); refresh(); } });
+    }
+  };
+};
+// A small non-blocking message (native dialogs are banned — CLAUDE.md rule 4).
+window._yearSay = function(msg){
+  var t = document.createElement('div');
+  t.style.cssText = 'position:fixed;left:16px;right:16px;bottom:90px;z-index:9900;background:var(--bg2);border:1px solid var(--gold);color:var(--text);padding:12px 14px;border-radius:var(--radius);font-size:13px;';
+  t.textContent = String(msg || '');
+  document.body.appendChild(t);
+  setTimeout(function(){ t.remove(); }, 3500);
+};
 // v4.9.448 — PUSH TESTING BACK. Jon 24 Nov: "I'm going to have to put back the re testing as I am
 // concerned about the pec/shoulder ... push testing 2 weeks ... how can I manage this in app -
 // important if I ever want to commercialise this". He chose: the gap repeats Week 5; ALL remaining
@@ -22217,6 +22449,9 @@ function renderTodayScreen(){
           if(_blabRenderTodayFromCalendar(_card, _inner, _week)) return;
         }
         var _startBtn = '<div style="margin-top:16px;"><button onclick="event.stopPropagation();window.blabOpenSession(' + _week + ',' + _nextDay + ');" style="width:100%;padding:15px;background:var(--gold);border:none;border-radius:var(--radius);font-family:var(--font-d);font-size:15px;font-weight:900;text-transform:uppercase;letter-spacing:3px;color:#000;cursor:pointer;">Start →</button></div>';
+        // v4.9.483 — swap, remove, make it a WOD, or ask: the 2027 plan's change screen
+        if(typeof window.yearOpenChanges === 'function' && window.blabGetState() && window.blabGetState().programme === 'draft')
+          _startBtn = _startBtn.replace('</button></div>', '</button><button onclick="event.stopPropagation();window.yearOpenChanges(' + _week + ',' + _nextDay + ');" style="width:100%;margin-top:8px;padding:11px;background:transparent;border:1px solid var(--border2);border-radius:var(--radius);font-family:var(--font-d);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:2px;color:var(--text2);cursor:pointer;">Change session</button></div>');
         if(_weekDone){
           _inner.innerHTML =
             '<div style="font-family:var(--font-d);font-size:10px;letter-spacing:4px;text-transform:uppercase;color:var(--gold);margin-bottom:6px;">' + window.trnEyebrow(_week) + ' Complete</div>' +
@@ -22505,6 +22740,9 @@ function _blabRenderTodayFromCalendar(card, inner, weekNum){
            '</div>';
     } else if(v.onStart){
       h += '<div style="margin-top:10px;"><button onclick="event.stopPropagation();' + v.onStart + ';" style="width:100%;padding:13px;background:var(--gold);border:none;border-radius:var(--radius);font-family:var(--font-d);font-size:13px;font-weight:900;text-transform:uppercase;letter-spacing:3px;color:#000;cursor:pointer;">Start →</button></div>';
+      // v4.9.483 — the 2027 plan's change screen: swap (with loads), remove, make it a WOD, ask
+      if(e.blabWeek && typeof window.yearOpenChanges === 'function' && (window.blabGetState() || {}).programme === 'draft')
+        h += '<button onclick="event.stopPropagation();window.yearOpenChanges(' + e.blabWeek + ',' + e.blabDay + ');" style="width:100%;margin-top:8px;padding:10px;background:transparent;border:1px solid var(--border2);border-radius:var(--radius);font-family:var(--font-d);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:2px;color:var(--text2);cursor:pointer;">Change session</button>';
     }
     h += '</div>';
   });
